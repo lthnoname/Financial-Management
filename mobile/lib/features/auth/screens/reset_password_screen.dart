@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -8,15 +10,19 @@ class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
     super.key,
     required this.username,
+    required this.resetToken,
   });
 
   final String username;
+  final String resetToken;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
+  final _httpClient = http.Client();
+  late final _authApi = AuthApi(_httpClient);
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _confirmFocus = FocusNode();
@@ -27,6 +33,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   void dispose() {
+    _httpClient.close();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     _confirmFocus.dispose();
@@ -64,38 +71,33 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
     if (!_validate()) return;
 
-    final newPassword = _newPasswordController.text;
-    debugPrint(
-      'Calling API POST /api/v1/auth/reset-password for ${widget.username} (pass len: ${newPassword.length})',
-    );
-
     setState(() => _isLoading = true);
-
-    // =========================================================================
-    // CLIENT - SERVER API INTEGRATION PLACEHOLDER (FR-04)
-    // -------------------------------------------------------------------------
-    // Endpoint: POST /api/v1/auth/reset-password
-    // Request Body: { "identifier": username, "newPassword": newPassword }
-    // =========================================================================
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.success,
-        content: Text('Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.'),
-      ),
-    );
-
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.login,
-      (route) => false,
-    );
+    try {
+      await _authApi.post('reset-password', {
+        'identifier': widget.username,
+        'resetToken': widget.resetToken,
+        'newPassword': _newPasswordController.text,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.success,
+          content: Text('Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.'),
+        ),
+      );
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -157,7 +159,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.08),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.08,
+                                ),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -192,7 +196,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(

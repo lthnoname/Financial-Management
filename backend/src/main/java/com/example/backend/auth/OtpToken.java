@@ -68,6 +68,10 @@ public class OtpToken {
         used = true;
     }
 
+    public boolean isUsed() {
+        return used;
+    }
+
     public User getUser() {
         return user;
     }

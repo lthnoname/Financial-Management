@@ -3,9 +3,8 @@ package com.example.backend.auth;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,13 +18,12 @@ import com.example.backend.user.UserRepository;
 @Service
 public class AuthService {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
-
     private final UserRepository userRepository;
     private final OtpTokenRepository otpTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final ApplicationEventPublisher events;
     private final long refreshTokenExpirationDays;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -34,21 +32,25 @@ public class AuthService {
     private static final int OTP_RESEND_COOLDOWN_SECONDS = 60;
 
     public AuthService(
-            UserRepository userRepository,
-            OtpTokenRepository otpTokenRepository,
-            RefreshTokenRepository refreshTokenRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-token-expiration-days:30}")
-            long refreshTokenExpirationDays
-    ) {
+        UserRepository userRepository,
+        OtpTokenRepository otpTokenRepository,
+        RefreshTokenRepository refreshTokenRepository,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        ApplicationEventPublisher events,
+        @org.springframework.beans.factory.annotation.Value(
+                "${app.jwt.refresh-token-expiration-days:30}"
+        )
+        long refreshTokenExpirationDays
+        ) {
         this.userRepository = userRepository;
         this.otpTokenRepository = otpTokenRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.events = events;
         this.refreshTokenExpirationDays = refreshTokenExpirationDays;
-    }
+        }
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -64,10 +66,18 @@ public class AuthService {
                 request.getFullName().trim(),
                 true
         );
+        user.setEmail(request.getEmail().trim());
 
         User savedUser = userRepository.save(user);
 
-        createOtp(savedUser, OtpToken.Purpose.VERIFY_ACCOUNT);
+        OtpToken token = createOtp(savedUser, OtpToken.Purpose.VERIFY_ACCOUNT);
+
+        events.publishEvent(new RegistrationOtpMailer.Requested(
+                savedUser.getId(),
+                savedUser.getEmail(),
+                token.getOtpCode(),
+                OtpToken.Purpose.VERIFY_ACCOUNT
+        ));
 
         return new RegisterResponse(
                 savedUser.getId(),
@@ -124,6 +134,10 @@ public class AuthService {
         User user = userRepository.findByIdentifier(identifier).orElseThrow(() ->
                 new AuthException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản")
         );
+        if (user.getEmail() == null || user.getEmail().isBlank()
+                || Boolean.TRUE.equals(user.getVerificationRequired())) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Tài khoản chưa có email đã xác thực");
+        }
 
         LocalDateTime cooldownTime = LocalDateTime.now()
                 .minusSeconds(OTP_RESEND_COOLDOWN_SECONDS);
@@ -137,22 +151,32 @@ public class AuthService {
             );
         }
 
-        createOtp(user, OtpToken.Purpose.RESET_PASSWORD);
-        return new MessageResponse("Mã khôi phục mật khẩu đã được gửi.");
+        OtpToken token = createOtp(user, OtpToken.Purpose.RESET_PASSWORD);
+        events.publishEvent(new RegistrationOtpMailer.Requested(
+                user.getId(), user.getEmail(), token.getOtpCode(), OtpToken.Purpose.RESET_PASSWORD
+        ));
+        return new MessageResponse("Đã yêu cầu gửi mã khôi phục mật khẩu.");
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = AuthException.class)
     public MessageResponse resetPassword(ResetPasswordRequest request) {
         OtpToken token = otpTokenRepository
-                .findTopByOtpCodeAndPurposeAndUsedFalseOrderByCreatedAtDesc(
-                        request.resetToken(), OtpToken.Purpose.RESET_PASSWORD
+                .findTopByUserIdentifierAndPurposeOrderByCreatedAtDescIdDesc(
+                        normalizeIdentifier(request.identifier()), OtpToken.Purpose.RESET_PASSWORD
                 )
                 .orElseThrow(() -> new AuthException(
                         HttpStatus.BAD_REQUEST, "Reset token không hợp lệ"
                 ));
 
+        if (token.isUsed() || token.getAttemptCount() >= MAX_OTP_ATTEMPTS) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mã khôi phục không còn hợp lệ. Vui lòng yêu cầu mã mới");
+        }
         if (token.isExpired()) {
             throw new AuthException(HttpStatus.GONE, "Reset token đã hết hạn");
+        }
+        if (!token.getOtpCode().equals(request.resetToken())) {
+            token.increaseAttempt();
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mã khôi phục không chính xác");
         }
 
         User user = token.getUser();
@@ -236,10 +260,7 @@ public class AuthService {
                 LocalDateTime.now().plusMinutes(OTP_EXPIRY_MINUTES)
         );
 
-        OtpToken savedToken = otpTokenRepository.save(token);
-        log.info("[OTP MOCK] purpose={}, identifier={}, otp={}",
-                purpose, user.getIdentifier(), otp);
-        return savedToken;
+        return otpTokenRepository.save(token);
     }
 
     private String normalizeIdentifier(String identifier) {

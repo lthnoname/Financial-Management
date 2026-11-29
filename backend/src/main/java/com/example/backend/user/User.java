@@ -26,6 +26,9 @@ public class User {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(length = 254)
+    private String email;
+
     public User() {
     }
 
@@ -83,5 +86,13 @@ public class User {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getEmail() {
+    return email;
+}
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 }

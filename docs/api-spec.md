@@ -54,8 +54,8 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
 | 3 | **Auth** | `POST` | `/api/v1/auth/login` | Không | `identifier`, `password` | `accessToken`, `refreshToken`, `user` | `401` | FR-03 | TV4 |
 | 4 | **Auth** | `POST` | `/api/v1/auth/refresh` | Refresh token | `refreshToken` | `accessToken` | `401` | FR-03 | TV4 |
 | 5 | **Auth** | `POST` | `/api/v1/auth/logout` | Bearer | `refreshToken` | `204 No Content` | `401` | FR-03 | TV4 |
-| 6 | **Auth** | `POST` | `/api/v1/auth/forgot-password` | Không | `identifier` | `message` | `404`, `429` | FR-04 | TV4 |
-| 7 | **Auth** | `POST` | `/api/v1/auth/reset-password` | Không | `resetToken`, `newPassword` | `message` | `400`, `410` | FR-04 | TV4 |
+| 6 | **Auth** | `POST` | `/api/v1/auth/forgot-password` | Không | `identifier` | `message` | `400`, `404`, `429` | FR-04 | TV4 |
+| 7 | **Auth** | `POST` | `/api/v1/auth/reset-password` | Không | `identifier`, `resetToken`, `newPassword` | `message` | `400`, `410` | FR-04 | TV4 |
 | 8 | **User** | `GET`/`PATCH` | `/api/v1/me` | Bearer | profile fields (`fullName`, `avatar`, `oldPassword`, `newPassword`, `currency`, `timezone`, `openingBalance`) | user profile | `401`, `422` | FR-05, FR-26, FR-27 | TV2, TV4 |
 | 9 | **Category** | `GET`/`POST` | `/api/v1/categories` | Bearer | `name`, `type` (`INCOME`/`EXPENSE`) | category or list | `400`, `409` | FR-12, FR-13 | TV5 |
 | 10 | **Category** | `PATCH`/`DELETE` | `/api/v1/categories/{id}` | Bearer | `name`, `isActive` | `204` or category | `403`, `409` | FR-14 | TV5 |
@@ -184,10 +184,11 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
 - **Response (`200 OK`)**:
   ```json
   {
-    "message": "Mã khôi phục mật khẩu đã được gửi."
+    "message": "Đã yêu cầu gửi mã khôi phục mật khẩu."
   }
   ```
-- **Mã lỗi**: `404` (không tìm thấy tài khoản), `429` (yêu cầu gửi lại quá nhanh).
+- Mã khôi phục được gửi qua email đã xác thực của tài khoản.
+- **Mã lỗi**: `400` (thiếu email đã xác thực), `404` (không tìm thấy tài khoản), `429` (yêu cầu gửi lại quá nhanh).
 
 #### 7) Đặt lại mật khẩu (`FR-04`)
 - **Endpoint**: `POST /api/v1/auth/reset-password`
@@ -195,6 +196,7 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
 - **Request Body**:
   ```json
   {
+    "identifier": "user@example.com",
     "resetToken": "123456",
     "newPassword": "newPassword123"
   }
@@ -205,7 +207,8 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
     "message": "Đặt lại mật khẩu thành công."
   }
   ```
-- **Mã lỗi**: `400` (mật khẩu mới không hợp lệ / token sai), `410` (token hết hạn).
+- Backend kiểm tra mã mới nhất của tài khoản. Mã chỉ dùng một lần và hết hiệu lực sau 5 lần nhập sai.
+- **Mã lỗi**: `400` (dữ liệu hoặc mã không hợp lệ), `410` (mã hết hạn).
 
 ---
 
