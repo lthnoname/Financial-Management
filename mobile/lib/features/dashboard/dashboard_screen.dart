@@ -94,7 +94,9 @@ class BudgetRing extends CustomPainter {
 }
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, this.fullName});
+
+  final String? fullName;
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -477,17 +479,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         if (desktop)
-          const Padding(
-            padding: EdgeInsets.only(left: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Thế An',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  widget.fullName ?? 'Thế An',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
-                Text(
+                const Text(
                   'Tài khoản cá nhân',
                   style: TextStyle(color: muted, fontSize: 11),
                 ),

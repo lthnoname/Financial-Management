@@ -1,15 +1,15 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
+import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 
-enum OtpMode {
-  register,
-  forgotPassword,
-}
+enum OtpMode { register, forgotPassword }
 
 class OtpVerificationArgs {
   const OtpVerificationArgs({
@@ -22,10 +22,7 @@ class OtpVerificationArgs {
 }
 
 class OtpVerificationScreen extends StatefulWidget {
-  const OtpVerificationScreen({
-    super.key,
-    required this.args,
-  });
+  const OtpVerificationScreen({super.key, required this.args});
 
   final OtpVerificationArgs args;
 
@@ -34,8 +31,9 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
+  final _httpClient = http.Client();
+  late final _authApi = AuthApi(_httpClient);
   static const int _otpLength = 6;
-  static const String _demoOtp = '123456';
 
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
@@ -65,7 +63,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         },
       ),
     );
-    _startCountdown();
+    if (widget.args.mode == OtpMode.forgotPassword) _startCountdown();
   }
 
   void _startCountdown() {
@@ -89,6 +87,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     for (final f in _focusNodes) {
       f.dispose();
     }
+    _httpClient.close();
     super.dispose();
   }
 
@@ -105,8 +104,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       for (int i = 0; i < _otpLength && i < digits.length; i++) {
         _controllers[i].text = digits[i];
       }
-      final nextFocus =
-          digits.length < _otpLength ? digits.length : _otpLength - 1;
+      final nextFocus = digits.length < _otpLength
+          ? digits.length
+          : _otpLength - 1;
       _focusNodes[nextFocus].requestFocus();
       return;
     }
@@ -120,80 +120,76 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
   }
 
-  void _fillDemoOtp() {
-    for (int i = 0; i < _otpLength; i++) {
-      _controllers[i].text = _demoOtp[i];
-    }
-    setState(() => _errorMessage = null);
-    _focusNodes.last.unfocus();
-  }
-
   Future<void> _handleVerify() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
+
     final code = _currentOtp;
-    if (code.length < _otpLength) {
-      setState(() {
-        _errorMessage = 'Vui lòng nhập đầy đủ $_otpLength chữ số OTP';
-      });
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _errorMessage = 'Vui lòng nhập đủ 6 chữ số OTP');
       return;
     }
 
-    setState(() => _isLoading = true);
-
-    debugPrint(
-      'Calling API POST /api/v1/auth/verify-otp for identifier: ${widget.args.username}, otp: $code',
-    );
-
-    // =========================================================================
-    // CLIENT - SERVER API INTEGRATION PLACEHOLDER (FR-02)
-    // -------------------------------------------------------------------------
-    // Endpoint: POST /api/v1/auth/verify-otp
-    // Request Body: { "identifier": username, "otp": code }
-    // =========================================================================
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (widget.args.mode == OtpMode.register) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: AppColors.success,
-          content: Text('Xác thực tài khoản thành công! Vui lòng đăng nhập.'),
-        ),
-      );
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        AppRoutes.login,
-        (route) => false,
-      );
-    } else {
-      Navigator.of(context).pushReplacementNamed(
+    if (widget.args.mode == OtpMode.forgotPassword) {
+      Navigator.of(context).pushNamed(
         AppRoutes.resetPassword,
-        arguments: widget.args.username,
+        arguments: (username: widget.args.username, resetToken: code),
       );
+      return;
+    }
+
+    setState(() {
+      _errorMessage = null;
+      _isLoading = true;
+    });
+
+    try {
+      final data = await _authApi.post('verify-otp', {
+        'identifier': widget.args.username,
+        'otp': code,
+      });
+
+      if (!mounted) return;
+      if (data['verified'] != true) {
+        setState(() => _errorMessage = 'Xác thực OTP chưa thành công.');
+        return;
+      }
+
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _handleResend() async {
-    if (_resendCountdown > 0) return;
-
-    for (final c in _controllers) {
-      c.clear();
+    if (_isLoading || _resendCountdown > 0) return;
+    setState(() {
+      _errorMessage = null;
+      _isLoading = true;
+    });
+    try {
+      await _authApi.post('forgot-password', {
+        'identifier': widget.args.username,
+      });
+      if (!mounted) return;
+      for (final controller in _controllers) {
+        controller.clear();
+      }
+      _focusNodes.first.requestFocus();
+      _startCountdown();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã yêu cầu gửi lại mã khôi phục.')),
+      );
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-    _focusNodes.first.requestFocus();
-    _startCountdown();
-
-    debugPrint(
-      'Calling API to resend OTP for identifier: ${widget.args.username}',
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Đã gửi lại mã OTP cho tài khoản "${widget.args.username}"',
-        ),
-      ),
-    );
   }
 
   @override
@@ -255,7 +251,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.08),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.08,
+                                ),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -290,7 +288,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                            color: AppColors.primaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -309,9 +309,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         builder: (context, constraints) {
                           final totalWidth = constraints.maxWidth;
                           const gap = 8.0;
-                          final boxWidth = ((totalWidth - (gap * (_otpLength - 1))) /
-                                  _otpLength)
-                              .clamp(38.0, 52.0);
+                          final boxWidth =
+                              ((totalWidth - (gap * (_otpLength - 1))) /
+                                      _otpLength)
+                                  .clamp(38.0, 52.0);
 
                           return Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -337,9 +338,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                       counterText: '',
                                       contentPadding: EdgeInsets.zero,
                                       filled: true,
-                                      fillColor: _controllers[index].text.isNotEmpty
+                                      fillColor:
+                                          _controllers[index].text.isNotEmpty
                                           ? AppColors.primaryContainer
-                                              .withValues(alpha: 0.3)
+                                                .withValues(alpha: 0.3)
                                           : AppColors.surface,
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(14),
@@ -403,72 +405,49 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Demo Helper Quick Fill Chip
-                      Center(
-                        child: ActionChip(
-                          avatar: const Icon(
-                            Icons.bolt_rounded,
-                            size: 18,
-                            color: AppColors.primary,
-                          ),
-                          label: const Text('Điền mã test nhanh: 123456'),
-                          onPressed: _fillDemoOtp,
-                          backgroundColor:
-                              AppColors.primaryContainer.withValues(alpha: 0.4),
-                          side: BorderSide(
-                            color: AppColors.primary.withValues(alpha: 0.15),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          labelStyle: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
                       // Resend Countdown
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            _resendCountdown > 0
-                                ? 'Gửi lại mã sau (${_resendCountdown}s)'
-                                : 'Chưa nhận được mã? ',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textSecondary,
+                      if (widget.args.mode == OtpMode.forgotPassword)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              _resendCountdown > 0
+                                  ? 'Gửi lại mã sau (${_resendCountdown}s)'
+                                  : 'Chưa nhận được mã? ',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                          if (_resendCountdown == 0)
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _handleResend,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  'Gửi lại ngay',
-                                  style: AppTextStyles.bodyMedium.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w700,
+                            if (_resendCountdown == 0)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _handleResend,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  child: Text(
+                                    'Gửi lại ngay',
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
+                          ],
+                        ),
 
-                      const SizedBox(height: 28),
+                      if (widget.args.mode == OtpMode.forgotPassword)
+                        const SizedBox(height: 28),
 
                       // Verify Button
                       AppButton(
-                        label: 'Xác thực OTP',
+                        label: widget.args.mode == OtpMode.forgotPassword
+                            ? 'Tiếp tục'
+                            : 'Xác thực OTP',
                         isLoading: _isLoading,
                         size: AppButtonSize.large,
                         icon: Icons.verified_user_outlined,

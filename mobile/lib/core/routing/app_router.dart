@@ -15,26 +15,23 @@ class AppRouter {
   AppRouter._();
 
   static Map<String, WidgetBuilder> get routes => {
-        AppRoutes.root: (_) => const LoginScreen(),
-        AppRoutes.login: (_) => const LoginScreen(),
-        AppRoutes.register: (_) => const RegisterScreen(),
-        AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
-        AppRoutes.loading: (_) => const LoadingScreen(),
-        AppRoutes.error: (_) => const ErrorScreen(),
-        AppRoutes.dashboard: (_) => const DashboardScreen(),
-      };
+    AppRoutes.root: (_) => const LoginScreen(),
+    AppRoutes.login: (_) => const LoginScreen(),
+    AppRoutes.register: (_) => const RegisterScreen(),
+    AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
+    AppRoutes.loading: (_) => const LoadingScreen(),
+    AppRoutes.error: (_) => const ErrorScreen(),
+  };
 
   static List<Route<dynamic>> onGenerateInitialRoutes(String initialRoute) {
-    return [
-      onGenerateRoute(RouteSettings(name: initialRoute)),
-    ];
+    return [onGenerateRoute(RouteSettings(name: initialRoute))];
   }
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final effectiveName =
         (settings.name == null || settings.name == AppRoutes.root)
-            ? AppRoutes.login
-            : settings.name;
+        ? AppRoutes.login
+        : settings.name;
 
     switch (effectiveName) {
       case AppRoutes.login:
@@ -65,12 +62,19 @@ class AppRouter {
         );
 
       case AppRoutes.resetPassword:
-        final username = settings.arguments is String
-            ? settings.arguments as String
-            : 'demo_user';
+        final args = settings.arguments;
+        if (args is! ({String username, String resetToken})) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => const ForgotPasswordScreen(),
+          );
+        }
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => ResetPasswordScreen(username: username),
+          builder: (_) => ResetPasswordScreen(
+            username: args.username,
+            resetToken: args.resetToken,
+          ),
         );
 
       case AppRoutes.loading:
@@ -92,9 +96,11 @@ class AppRouter {
         );
 
       case AppRoutes.dashboard:
+        final fullName = settings.arguments;
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => const DashboardScreen(),
+          builder: (_) =>
+              DashboardScreen(fullName: fullName is String ? fullName : null),
         );
 
       default:
@@ -108,10 +114,8 @@ class AppRouter {
               message: 'The route "${settings.name}" does not exist.',
               retryText: 'Back to Login',
               onRetry: () {
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.login,
-                  (route) => false,
-                );
+                Navigator.of(context)
+                    .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
               },
             ),
           ),
