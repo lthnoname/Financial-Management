@@ -156,4 +156,28 @@ class TransactionServiceTest {
 
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
+
+    @Test
+    @DisplayName("Chặn tạo giao dịch mới với danh mục đã vô hiệu hóa (400 Bad Request)")
+    void createTransaction_InactiveCategory() {
+        mockExpenseCategory.setActive(false);
+
+        CreateTransactionRequest request = new CreateTransactionRequest(
+                "EXPENSE",
+                new BigDecimal("50000.00"),
+                10,
+                LocalDate.now(),
+                "Ăn tối"
+        );
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(mockUser));
+        when(categoryRepository.findById(10)).thenReturn(Optional.of(mockExpenseCategory));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
+            transactionService.createTransaction(1, request);
+        });
+
+        assertTrue(exception.getMessage().contains("vô hiệu hóa"));
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
 }

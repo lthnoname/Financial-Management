@@ -3,6 +3,7 @@ package com.example.backend.transaction.controller;
 import com.example.backend.transaction.dto.CreateTransactionRequest;
 import com.example.backend.transaction.dto.TransactionResponse;
 import com.example.backend.transaction.service.TransactionService;
+import com.example.backend.user.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -12,15 +13,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/api/v1/transactions")
 @Tag(name = "Transaction", description = "Các API quản lý giao dịch thu và chi")
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final CurrentUser currentUser;
 
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(TransactionService transactionService, CurrentUser currentUser) {
         this.transactionService = transactionService;
+        this.currentUser = currentUser;
     }
 
     @PostMapping
@@ -33,9 +38,10 @@ public class TransactionController {
             @ApiResponse(responseCode = "404", description = "Không tìm thấy danh mục hoặc người dùng")
     })
     public ResponseEntity<TransactionResponse> createTransaction(
-            @Valid @RequestBody CreateTransactionRequest request,
-            @RequestHeader(value = "X-User-Id", required = false, defaultValue = "1") Integer currentUserId
+            Principal principal,
+            @Valid @RequestBody CreateTransactionRequest request
     ) {
+        Integer currentUserId = currentUser.requireId(principal);
         TransactionResponse response = transactionService.createTransaction(currentUserId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
