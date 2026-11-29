@@ -1,5 +1,7 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -13,12 +15,15 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _httpClient = http.Client();
+  late final _authApi = AuthApi(_httpClient);
   final _usernameController = TextEditingController();
   String? _usernameError;
   bool _isLoading = false;
 
   @override
   void dispose() {
+    _httpClient.close();
     _usernameController.dispose();
     super.dispose();
   }
@@ -34,34 +39,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _handleSubmit() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
     if (!_validate()) return;
 
     final username = _usernameController.text.trim();
-    debugPrint(
-      'Calling API POST /api/v1/auth/forgot-password for identifier: $username',
-    );
-
     setState(() => _isLoading = true);
-
-    // =========================================================================
-    // CLIENT - SERVER API INTEGRATION PLACEHOLDER (FR-04)
-    // -------------------------------------------------------------------------
-    // Endpoint: POST /api/v1/auth/forgot-password
-    // Request Body: { "identifier": username }
-    // =========================================================================
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    Navigator.of(context).pushNamed(
-      AppRoutes.verifyOtp,
-      arguments: OtpVerificationArgs(
-        username: username,
-        mode: OtpMode.forgotPassword,
-      ),
-    );
+    try {
+      await _authApi.post('forgot-password', {'identifier': username});
+      if (!mounted) return;
+      Navigator.of(context).pushNamed(
+        AppRoutes.verifyOtp,
+        arguments: OtpVerificationArgs(
+          username: username,
+          mode: OtpMode.forgotPassword,
+        ),
+      );
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _usernameError = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -123,7 +122,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.08),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.08,
+                                ),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),

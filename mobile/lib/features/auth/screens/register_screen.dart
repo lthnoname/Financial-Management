@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:http/http.dart' as http;
+import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -13,17 +15,24 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$');
+
+  final _httpClient = http.Client();
+  late final _authApi = AuthApi(_httpClient);
   final _fullNameController = TextEditingController();
   final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   final _usernameFocus = FocusNode();
+  final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
   final _confirmPasswordFocus = FocusNode();
 
   String? _fullNameError;
   String? _usernameError;
+  String? _emailError;
   String? _passwordError;
   String? _confirmPasswordError;
 
@@ -33,11 +42,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _fullNameController.dispose();
     _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _usernameFocus.dispose();
+    _emailFocus.dispose();
     _passwordFocus.dispose();
     _confirmPasswordFocus.dispose();
+    _httpClient.close();
     super.dispose();
   }
 
@@ -45,6 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool isValid = true;
     final fullName = _fullNameController.text.trim();
     final username = _usernameController.text.trim();
+    final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
@@ -67,6 +80,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         isValid = false;
       } else {
         _usernameError = null;
+      }
+
+      if (email.isNotEmpty && !_emailPattern.hasMatch(email)) {
+        _emailError = 'Vui lòng nhập email hợp lệ';
+        isValid = false;
+      } else {
+        _emailError = null;
       }
 
       if (password.isEmpty) {
@@ -94,37 +114,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
-    FocusScope.of(context).unfocus();
-    if (!_validateForm()) return;
+  if (_isLoading) return;
+  FocusScope.of(context).unfocus();
+  if (!_validateForm()) return;
 
-    final fullName = _fullNameController.text.trim();
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
-    debugPrint(
-      'Calling API POST /api/v1/auth/register for $fullName ($username, pass len: ${password.length})',
+  final identifier = _usernameController.text.trim();
+  setState(() => _isLoading = true);
+
+  try {
+    final data = await _authApi.post(
+      'register',
+      {
+        'identifier': identifier,
+        'email': _emailController.text.trim(),
+        'password': _passwordController.text,
+        'fullName': _fullNameController.text.trim(),
+      },
+      expectedStatus: 201,
     );
-
-    setState(() => _isLoading = true);
-
-    // =========================================================================
-    // CLIENT - SERVER API INTEGRATION PLACEHOLDER (FR-01)
-    // -------------------------------------------------------------------------
-    // Endpoint: POST /api/v1/auth/register
-    // Request Body: { "fullName": fullName, "identifier": username, "password": password }
-    // =========================================================================
-    await Future.delayed(const Duration(milliseconds: 600));
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    Navigator.of(context).pushNamed(
-      AppRoutes.verifyOtp,
-      arguments: OtpVerificationArgs(
-        username: username,
-        mode: OtpMode.register,
-      ),
+    if (data['verificationRequired'] == true) {
+      Navigator.of(context).pushNamed(
+        AppRoutes.verifyOtp,
+        arguments: OtpVerificationArgs(
+          username: identifier,
+          mode: OtpMode.register,
+        ),
+      );
+    } else {
+      Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+    }
+  } on AuthApiException catch (error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.message)),
     );
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
   }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +265,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Tên đăng nhập (username)
                       AppTextField(
                         label: 'Tên đăng nhập',
                         hintText: 'Ví dụ: nguyenvanan',
@@ -244,7 +272,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         focusNode: _usernameFocus,
                         errorText: _usernameError,
                         textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _passwordFocus.requestFocus(),
+                        onSubmitted: (_) => _emailFocus.requestFocus(),
                         prefixIcon: const Icon(
                           Icons.account_circle_outlined,
                           color: AppColors.textSecondary,
@@ -253,6 +281,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onChanged: (_) {
                           if (_usernameError != null) {
                             setState(() => _usernameError = null);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 16),
+
+                      AppTextField(
+                        label: 'Email (tùy chọn)',
+                        hintText: 'Ví dụ: ban@example.com',
+                        controller: _emailController,
+                        focusNode: _emailFocus,
+                        errorText: _emailError,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _passwordFocus.requestFocus(),
+                        prefixIcon: const Icon(
+                          Icons.email_outlined,
+                          color: AppColors.textSecondary,
+                          size: 22,
+                        ),
+                        onChanged: (_) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
                           }
                         },
                       ),

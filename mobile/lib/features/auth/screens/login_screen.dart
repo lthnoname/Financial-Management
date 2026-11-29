@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../core/network/auth_api.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
@@ -12,6 +15,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _httpClient = http.Client();
+  late final _authApi = AuthApi(_httpClient);
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode();
@@ -25,42 +30,57 @@ class _LoginScreenState extends State<LoginScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     _passwordFocusNode.dispose();
+    _httpClient.close();
     super.dispose();
   }
 
-  bool _validateForm() {
-    // Chế độ demo UI: Cho phép nhập bất cứ ký tự nào để vào thẳng Dashboard
-    setState(() {
-      _usernameError = null;
-      _passwordError = null;
-    });
-    return true;
-  }
-
   Future<void> _handleLogin() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
-    if (!_validateForm()) return;
 
-    final username = _usernameController.text.trim();
+    final identifier = _usernameController.text.trim();
     final password = _passwordController.text;
-    debugPrint(
-      'Calling API POST /api/v1/auth/login for identifier: $username, password length: ${password.length}',
-    );
+
+    setState(() {
+      _usernameError = identifier.isEmpty ? 'Vui lòng nhập tài khoản' : null;
+      _passwordError = password.isEmpty ? 'Vui lòng nhập mật khẩu' : null;
+    });
+    if (_usernameError != null || _passwordError != null) return;
 
     setState(() => _isLoading = true);
 
-    // =========================================================================
-    // CLIENT - SERVER API INTEGRATION PLACEHOLDER (FR-03)
-    // -------------------------------------------------------------------------
-    // Endpoint: POST /api/v1/auth/login
-    // Request Body: { "identifier": username, "password": password }
-    // =========================================================================
-    await Future.delayed(const Duration(milliseconds: 600));
+    try {
+      final data = await _authApi.post('login', {
+        'identifier': identifier,
+        'password': password,
+      });
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+      final accessToken = data['accessToken'];
+      final refreshToken = data['refreshToken'];
+      if (accessToken is! String ||
+          accessToken.isEmpty ||
+          refreshToken is! String ||
+          refreshToken.isEmpty) {
+        throw const AuthApiException('Phản hồi đăng nhập thiếu token.');
+      }
 
-    Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+      if (!mounted) return;
+      final profile = await _authApi.getProfile(accessToken);
+      final fullName = profile['fullName'];
+      if (fullName is! String || fullName.trim().isEmpty) {
+        throw const AuthApiException('Phản hồi hồ sơ thiếu tên tài khoản.');
+      }
+
+      if (!mounted) return;
+      Navigator.of(context)
+          .pushReplacementNamed(AppRoutes.dashboard, arguments: fullName);
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
