@@ -3,6 +3,8 @@ package com.example.backend.transaction.entity;
 import com.example.backend.category.Category;
 import com.example.backend.user.User;
 import jakarta.persistence.*;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -10,6 +12,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "transactions")
+@SQLRestriction("is_deleted = false")
+@SQLDelete(sql = "UPDATE transactions SET is_deleted = true, deleted_at = CURRENT_TIMESTAMP WHERE id = ?")
 public class Transaction {
 
     @Id
@@ -35,6 +39,12 @@ public class Transaction {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "is_deleted", nullable = false)
+    private boolean deleted;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     public Transaction() {
     }
@@ -106,5 +116,10 @@ public class Transaction {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public void markDeleted() {
+        this.deleted = true;
+        this.deletedAt = LocalDateTime.now();
     }
 }
