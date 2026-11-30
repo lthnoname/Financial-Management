@@ -47,14 +47,23 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
-            .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, authException) -> {
-                response.setStatus(HttpStatus.UNAUTHORIZED.value());
-                response.setContentType("application/json;charset=UTF-8");
-                String body = """
-                        {"timestamp":"%s","status":401,"error":"Unauthorized","message":"Chưa đăng nhập hoặc token không hợp lệ"}
-                        """.formatted(java.time.LocalDateTime.now());
-                response.getWriter().write(body);
-            }))
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                    response.setContentType("application/json;charset=UTF-8");
+                    String body = """
+                            {"timestamp":"%s","status":401,"error":"Unauthorized","message":"Chưa đăng nhập hoặc token không hợp lệ"}
+                            """.formatted(java.time.LocalDateTime.now());
+                    response.getWriter().write(body);
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                    response.setContentType("application/json;charset=UTF-8");
+                    String body = """
+                            {"timestamp":"%s","status":403,"error":"Forbidden","message":"Bạn không có quyền truy cập tài nguyên này"}
+                            """.formatted(java.time.LocalDateTime.now());
+                    response.getWriter().write(body);
+                }))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/api/v1/auth/register",

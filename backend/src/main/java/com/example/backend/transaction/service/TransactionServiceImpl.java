@@ -31,11 +31,15 @@ public class TransactionServiceImpl implements TransactionService {
     public TransactionResponse createTransaction(Integer currentUserId, CreateTransactionRequest request) {
         User currentUser = userRepository.findById(currentUserId).orElseThrow(() -> new ResourceNotFoundException("Người dùng không tồn tại"));
         Category category = categoryRepository.findById(request.getCategoryId()).orElseThrow(() -> new ResourceNotFoundException("Danh mục không tồn tại"));
-        //Kiem tra quyen so huu
-        if (!category.getUser().getId().equals(currentUserId)) {
+        // Kiem tra quyen so huu danh muc (NFR-02)
+        if (category.getUser() == null || !category.getUser().getId().equals(currentUserId)) {
             throw new ForbiddenException("Bạn không có quyền sử dụng danh mục này");
         }
-        //Kiem tra loai danh muc va loai giao dich
+        // Khong cho phep tao giao dich moi voi danh muc da vo hieu hoa
+        if (!category.isActive()) {
+            throw new IllegalArgumentException("Danh mục đã bị vô hiệu hóa, không thể tạo giao dịch mới");
+        }
+        // Kiem tra loai danh muc va loai giao dich
         if (!category.getType().equalsIgnoreCase(request.getType())) {
             throw new IllegalArgumentException(
                     String.format("Danh mục '%s' có loại là %s, không khớp với loại giao dịch %s", category.getName(), category.getType(), request.getType())
