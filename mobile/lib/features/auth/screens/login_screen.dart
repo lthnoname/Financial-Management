@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../core/network/auth_api.dart';
+import '../../../core/network/session_manager.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
@@ -70,6 +71,17 @@ class _LoginScreenState extends State<LoginScreen> {
       if (fullName is! String || fullName.trim().isEmpty) {
         throw const AuthApiException('Phản hồi hồ sơ thiếu tên tài khoản.');
       }
+
+      final session = SessionManager.instance;
+      session.clear();
+      session.setAuthTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+      session.updateFromProfileJson({
+        'identifier': identifier,
+        ...profile,
+      });
 
       if (!mounted) return;
       Navigator.of(context)

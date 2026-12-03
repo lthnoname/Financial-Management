@@ -17,6 +17,8 @@ class AppRoutes {
 
   // Main app routes
   static const String dashboard = '/dashboard';
+  static const String profileSettings = '/profile-settings';
+  static const String changePassword = '/change-password';
   static const String transactions = '/transactions';
   static const String addTransaction = '/add-transaction';
   static const String transactionDetail = '/transaction-detail';
