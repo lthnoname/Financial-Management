@@ -6,7 +6,6 @@ import com.fasterxml.jackson.annotation.Nulls;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -14,17 +13,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class UpdateTransactionRequest {
-    @DecimalMin("0.01")
-    @Digits(integer = 13, fraction = 2)
+    @DecimalMin(value = "0.01", message = "Số tiền phải lớn hơn 0")
+    @Digits(integer = 13, fraction = 2, message = "Số tiền không hợp lệ")
     private BigDecimal amount;
 
-    @Positive
+    @Positive(message = "Danh mục không hợp lệ")
     private Integer categoryId;
 
-    @PastOrPresent
     private LocalDate date;
 
-    @Size(max = 500)
+    @Size(max = 500, message = "Ghi chú không được vượt quá 500 ký tự")
     @Schema(description = "Bỏ qua để giữ ghi chú; gửi null hoặc chuỗi rỗng để xóa ghi chú")
     private String note;
 

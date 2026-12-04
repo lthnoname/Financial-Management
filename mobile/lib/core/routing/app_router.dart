@@ -10,6 +10,8 @@ import '../../features/common/screens/error_screen.dart';
 import '../../features/common/screens/loading_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/profile/screens/profile_settings_screen.dart';
+import '../../features/transactions/presentation/pages/add_transaction_page.dart';
+import '../../features/transactions/presentation/pages/transactions_page.dart';
 import '../../shared/widgets/app_error_view.dart';
 import 'app_routes.dart';
 
@@ -17,7 +19,7 @@ class AppRouter {
   AppRouter._();
 
   static Map<String, WidgetBuilder> get routes => {
-    AppRoutes.root: (_) => const LoginScreen(),
+    AppRoutes.root: (_) => const DashboardScreen(),
     AppRoutes.login: (_) => const LoginScreen(),
     AppRoutes.register: (_) => const RegisterScreen(),
     AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
@@ -34,7 +36,7 @@ class AppRouter {
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final effectiveName =
         (settings.name == null || settings.name == AppRoutes.root)
-        ? AppRoutes.login
+        ? AppRoutes.dashboard
         : settings.name;
 
     switch (effectiveName) {
@@ -117,6 +119,32 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => const ChangePasswordScreen(),
+        );
+
+      case AppRoutes.transactions:
+        final fullName = settings.arguments;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => TransactionsPage(
+            fullName: fullName is String ? fullName : null,
+          ),
+        );
+
+      case AppRoutes.addTransaction:
+        final args = settings.arguments;
+        if (args is AddTransactionArgs) {
+          return MaterialPageRoute(
+            settings: settings,
+            builder: (_) => AddTransactionPage(
+              initialTransaction: args.initialTransaction,
+              initialCategories: args.initialCategories,
+              api: args.api,
+            ),
+          );
+        }
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const AddTransactionPage(),
         );
 
       default:

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
-import 'package:http/http.dart' as http;
-import '../../core/network/transaction_api.dart';
+
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/session_manager.dart';
+import '../../core/network/transaction_api.dart';
 import '../../core/routing/app_routes.dart';
+import '../transactions/presentation/pages/transactions_page.dart';
 
 const ink = Color(0xFF15243B);
 const forest = Color(0xFF3659E3);
@@ -110,6 +112,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final _session = SessionManager.instance;
+  final _contentScrollController = ScrollController();
   late final http.Client _httpClient;
   late final TransactionApi _transactionApi;
   int tab = 0;
@@ -133,6 +136,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
+    _contentScrollController.dispose();
     _session.removeListener(_onSessionChanged);
     _httpClient.close();
     super.dispose();
@@ -296,12 +300,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, box) {
         final desktop = box.maxWidth >= 1000;
         return Scaffold(
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (desktop)
-                  SizedBox(
-                    width: 232,
+          body: Row(
+            children: [
+              if (desktop)
+                SizedBox(
+                  width: 232,
+                  child: SafeArea(
+                    bottom: false,
                     child: LayoutBuilder(
                       builder: (context, constraints) => SingleChildScrollView(
                         child: SizedBox(
@@ -311,62 +316,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                   ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _topBar(desktop),
-                      Expanded(
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    _topBar(desktop),
+                    Expanded(
+                      child: SafeArea(
+                        top: false,
                         child: SingleChildScrollView(
+                          controller: _contentScrollController,
                           child: Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1460),
                               child: Padding(
                                 padding: EdgeInsets.all(desktop ? 32 : 20),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _heading(desktop),
-                                    const SizedBox(height: 26),
-                                    if (tab == 0)
-                                      _dashboard()
-                                    else if (tab == 1)
-                                      _transactions()
-                                    else if (tab == 2)
-                                      _budgets()
-                                    else
-                                      _categories(),
-                                    const SizedBox(height: 24),
-                                    const Row(
-                                      children: [
-                                        Icon(
-                                          Icons.science_outlined,
-                                          color: muted,
-                                          size: 14,
-                                        ),
-                                        SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(
-                                            'Bản demo • Dữ liệu mẫu được lưu trong phiên sử dụng',
-                                            style: TextStyle(
-                                              color: muted,
-                                              fontSize: 11,
-                                            ),
+                                child: tab == 1
+                                    ? TransactionsPage(
+                                        embedded: true,
+                                        desktop: desktop,
+                                        fullName: _displayName,
+                                        api: _transactionApi,
+                                        scrollController:
+                                            _contentScrollController,
+                                        onTransactionsChanged:
+                                            _loadTransactions,
+                                      )
+                                    : Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          _heading(desktop),
+                                          const SizedBox(height: 26),
+                                          if (tab == 0)
+                                            _dashboard()
+                                          else if (tab == 2)
+                                            _budgets()
+                                          else
+                                            _categories(),
+                                          const SizedBox(height: 24),
+                                          const Row(
+                                            children: [
+                                              Icon(
+                                                Icons.science_outlined,
+                                                color: muted,
+                                                size: 14,
+                                              ),
+                                              SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  'Bản demo • Dữ liệu mẫu được lưu trong phiên sử dụng',
+                                                  style: TextStyle(
+                                                    color: muted,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                                        ],
+                                      ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           bottomNavigationBar: desktop
               ? null
@@ -568,13 +587,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ],
   );
   Widget _topBar(bool desktop) => Container(
-    height: 82,
-    padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 20),
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: line)),
     ),
-    child: Row(
+    child: SafeArea(
+      bottom: false,
+      child: Container(
+        color: Colors.transparent,
+        height: 68,
+        padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 20),
+        child: Row(
       children: [
         if (desktop) ...[
           const Text(
@@ -666,6 +689,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       ],
+    ),
+      ),
     ),
   );
 
@@ -1322,49 +1347,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           'Ghi lại khoản chi ngay sau khi thanh toán. Một thói quen nhỏ giúp bạn hiểu rõ hơn về tài chính của mình.',
           style: TextStyle(fontSize: 12, color: Color(0xFFA0896B), height: 1.7),
         ),
-      ],
-    ),
-  );
-
-  Widget _transactions() => _panel(
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _section(
-          'Sổ giao dịch',
-          '${visibleEntries.length} kết quả trong tháng đã chọn',
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          onChanged: (v) => setState(() => search = v),
-          decoration: const InputDecoration(
-            hintText: 'Tìm theo tên, danh mục hoặc ghi chú...',
-            prefixIcon: Icon(Icons.search_rounded, color: muted),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          children: ['Tất cả', 'Chi tiêu', 'Thu nhập']
-              .map(
-                (f) => ChoiceChip(
-                  label: Text(f, style: const TextStyle(fontSize: 12)),
-                  selected: filter == f,
-                  selectedColor: mint,
-                  showCheckmark: false,
-                  side: BorderSide(
-                    color: f == filter ? forest.withValues(alpha: .2) : line,
-                  ),
-                  onSelected: (_) => setState(() => filter = f),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 20),
-        if (visibleEntries.isEmpty)
-          _empty()
-        else
-          ...visibleEntries.map(_entryTile),
       ],
     ),
   );

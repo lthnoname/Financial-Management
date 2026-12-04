@@ -25,7 +25,6 @@ public class CreateTransactionRequest {
     private Integer categoryId;
 
     @NotNull(message = "Ngày giao dịch không được để trống")
-    @PastOrPresent(message = "Ngày giao dịch không được vượt quá ngày hiện tại")
     @Schema(description = "Ngày thực hiện giao dịch", example = "2026-11-17")
     @JsonProperty("date")
     private LocalDate date;
