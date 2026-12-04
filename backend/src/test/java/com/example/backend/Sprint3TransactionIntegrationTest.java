@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -129,7 +130,7 @@ class Sprint3TransactionIntegrationTest {
         for (String body : List.of("{}", "{\"amount\":0}", "{\"amount\":-1}", "{\"amount\":1.001}",
                 "{\"amount\":10000000000000}", "{\"amount\":null}", "{\"categoryId\":null}", "{\"date\":null}",
                 "{\"categoryId\":0}", "{\"note\":\"" + "a".repeat(501) + "\"}",
-                "{\"date\":\"invalid\"}", "{\"date\":\"" + LocalDate.now().plusDays(1) + "\"}",
+                "{\"date\":\"invalid\"}", "{\"date\":\"" + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1) + "\"}",
                 "{\"amount\":100,\"categoryId\":" + categoryId(owner, "Lương") + "}")) {
             mvc.perform(auth(patch("/api/v1/transactions/{id}", id), owner)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
