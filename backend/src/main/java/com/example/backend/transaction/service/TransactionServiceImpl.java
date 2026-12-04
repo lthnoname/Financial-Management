@@ -12,26 +12,35 @@ import com.example.backend.transaction.entity.Transaction;
 import com.example.backend.transaction.repository.TransactionRepository;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
+import com.example.backend.user.UserSettings;
+import com.example.backend.user.UserSettingsRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Service
 @Transactional(readOnly = true)
 public class TransactionServiceImpl implements TransactionService {
+    private static final ZoneId DEFAULT_USER_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private final TransactionRepository transactionRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final UserSettingsRepository userSettingsRepository;
 
     public TransactionServiceImpl(TransactionRepository transactionRepository,
-            CategoryRepository categoryRepository, UserRepository userRepository) {
+            CategoryRepository categoryRepository, UserRepository userRepository,
+            UserSettingsRepository userSettingsRepository) {
         this.transactionRepository = transactionRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
+        this.userSettingsRepository = userSettingsRepository;
     }
 
     @Override
@@ -39,6 +48,7 @@ public class TransactionServiceImpl implements TransactionService {
     public TransactionResponse createTransaction(Integer currentUserId, CreateTransactionRequest request) {
         User owner = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng không tồn tại"));
+        requireNotFutureDate(currentUserId, request.getDate());
         Category category = requireCategory(currentUserId, request.getCategoryId());
         requireActiveCategory(category);
         requireMatchingType(category, request.getType());
@@ -71,7 +81,10 @@ public class TransactionServiceImpl implements TransactionService {
             transaction.setCategory(category);
         }
         if (request.getAmount() != null) transaction.setAmount(request.getAmount());
-        if (request.getDate() != null) transaction.setTransactionDate(request.getDate());
+        if (request.getDate() != null) {
+            requireNotFutureDate(currentUserId, request.getDate());
+            transaction.setTransactionDate(request.getDate());
+        }
         if (request.isNoteProvided()) transaction.setNote(request.getNote());
         return response(transactionRepository.save(transaction));
     }
@@ -132,6 +145,26 @@ public class TransactionServiceImpl implements TransactionService {
     private void requireActiveCategory(Category category) {
         if (!category.isActive()) {
             throw new IllegalArgumentException("Danh mục đã bị vô hiệu hóa");
+        }
+    }
+
+    private void requireNotFutureDate(Integer userId, LocalDate date) {
+        if (date == null) return;
+        ZoneId userZone = DEFAULT_USER_ZONE;
+        if (userSettingsRepository != null) {
+            userZone = userSettingsRepository.findByUserId(userId)
+                    .map(UserSettings::getTimezone)
+                    .map(tz -> {
+                        try {
+                            return ZoneId.of(tz);
+                        } catch (DateTimeException ex) {
+                            return DEFAULT_USER_ZONE;
+                        }
+                    })
+                    .orElse(DEFAULT_USER_ZONE);
+        }
+        if (date.isAfter(LocalDate.now(userZone))) {
+            throw new IllegalArgumentException("Ngày giao dịch không được vượt quá ngày hiện tại");
         }
     }
 
