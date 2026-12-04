@@ -82,7 +82,14 @@ void main() {
           await tester.tap(find.byTooltip('Hồ sơ & Thiết lập'));
           await tester.pumpAndSettle();
 
-          expect(requests, ['GET /api/v1/me']);
+          expect(
+            requests,
+            containsAll([
+              'GET /api/v1/me',
+              'GET /api/v1/categories',
+              'GET /api/v1/transactions',
+            ]),
+          );
 
           // Change currency to USD
           final currencyDropdown = find.byType(DropdownButtonFormField<String>).at(0);
@@ -105,7 +112,15 @@ void main() {
           await tester.tap(saveSettingsBtn);
           await tester.pumpAndSettle();
 
-          expect(requests, ['GET /api/v1/me', 'PATCH /api/v1/me']);
+          expect(
+            requests,
+            containsAll([
+              'GET /api/v1/me',
+              'GET /api/v1/categories',
+              'GET /api/v1/transactions',
+              'PATCH /api/v1/me',
+            ]),
+          );
           expect(patchedBody, {
             'currency': 'USD',
             'timezone': 'Asia/Tokyo',
@@ -120,6 +135,22 @@ void main() {
         () => MockClient((request) async {
           requests.add('${request.method} ${request.url.path}');
           expect(request.headers['authorization'], 'Bearer jwt-token');
+          
+          if (request.url.path == '/api/v1/categories') {
+            return http.Response(
+              '[]',
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          if (request.url.path == '/api/v1/transactions') {
+            return http.Response(
+              jsonEncode({'content': []}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
           if (request.method == 'PATCH') {
             patchedBody = jsonDecode(request.body) as Map<String, dynamic>;
             return http.Response(
