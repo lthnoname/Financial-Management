@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/network/session_manager.dart';
+import '../../core/routing/app_routes.dart';
+
 const ink = Color(0xFF15243B);
 const forest = Color(0xFF3659E3);
 const mint = Color(0xFFEDF1FF);
@@ -102,7 +105,45 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final _session = SessionManager.instance;
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final passedName = widget.fullName?.trim();
+    if (passedName != null && passedName.isNotEmpty) {
+      _session.updateLocalProfile(fullName: passedName, notify: false);
+    }
+    _session.addListener(_onSessionChanged);
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  void _onSessionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  String get _displayName {
+    if (_session.isAuthenticated || _session.fullName != 'Thế An') {
+      return _session.fullName;
+    }
+    final passed = widget.fullName?.trim();
+    return (passed != null && passed.isNotEmpty) ? passed : _session.fullName;
+  }
+
+  String get _shortName {
+    final parts = _displayName.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty || parts.last.isEmpty ? 'bạn' : parts.last;
+  }
+
+  void _openProfileSettings() {
+    Navigator.of(context).pushNamed(AppRoutes.profileSettings);
+  }
   String filter = 'Tất cả';
   String search = '';
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
@@ -177,8 +218,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _categoryTotal(String c) => monthEntries
       .where((e) => e.type == FlowType.expense && e.category == c)
       .fold(0.0, (sum, e) => sum + e.amount);
-  String money(double amount) =>
-      '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')} đ';
+  String money(double amount) => _session.formatMoney(amount);
   String compact(double n) => n >= 1000000
       ? '${(n / 1000000).toStringAsFixed(1)}tr'
       : '${(n / 1000).round()}k';
@@ -358,6 +398,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _openProfileSettings,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.settings_outlined,
+                        size: 21,
+                        color: muted,
+                      ),
+                      SizedBox(width: 13),
+                      Text(
+                        'Hồ sơ & Thiết lập',
+                        style: TextStyle(
+                          color: muted,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           const Spacer(),
           Container(
             padding: const EdgeInsets.all(16),
@@ -461,41 +536,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
               style: TextStyle(color: muted, fontSize: 12),
             ),
           ),
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFE8CC),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: const Center(
-            child: Text(
-              'A',
-              style: TextStyle(
-                color: Color(0xFFB77C30),
-                fontWeight: FontWeight.w800,
+        Tooltip(
+          message: 'Hồ sơ & Thiết lập',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _openProfileSettings,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _session.currentAvatar.backgroundColor,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Center(
+                      child: _session.currentAvatar.icon != null
+                          ? Icon(
+                              _session.currentAvatar.icon,
+                              color: _session.currentAvatar.foregroundColor,
+                              size: 20,
+                            )
+                          : Text(
+                              _session.initials,
+                              style: TextStyle(
+                                color: _session.currentAvatar.foregroundColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                    ),
+                  ),
+                  if (desktop)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _displayName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '${_session.currency} · ${_session.timezone}',
+                            style: const TextStyle(color: muted, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.settings_outlined,
+                    size: 18,
+                    color: muted,
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        if (desktop)
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.fullName ?? 'Thế An',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                ),
-                const Text(
-                  'Tài khoản cá nhân',
-                  style: TextStyle(color: muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
       ],
     ),
   );
@@ -510,7 +615,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tab == 0 ? 'Chào An, một ngày tốt lành!' : labels[tab],
+                  tab == 0 ? 'Chào $_shortName, một ngày tốt lành!' : labels[tab],
                   style: TextStyle(
                     fontSize: desktop ? 28 : 24,
                     fontWeight: FontWeight.w800,
@@ -748,9 +853,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       color: Colors.white.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(7),
                     ),
-                    child: const Text(
-                      'VND',
-                      style: TextStyle(
+                    child: Text(
+                      _session.currency,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 10,
@@ -1501,7 +1606,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Số tiền (VND)'),
+          decoration: InputDecoration(labelText: 'Số tiền (${_session.currency})'),
         ),
         actions: [
           TextButton(
@@ -1643,8 +1748,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 : oldValue,
                           ),
                         ],
-                        decoration: const InputDecoration(
-                          labelText: 'Số tiền (VND)',
+                        decoration: InputDecoration(
+                          labelText: 'Số tiền (${_session.currency})',
                         ),
                         validator: (value) {
                           final parsed = parseAmount(value ?? '');

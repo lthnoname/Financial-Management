@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/auth/screens/change_password_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_verification_screen.dart';
@@ -8,6 +9,7 @@ import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/common/screens/error_screen.dart';
 import '../../features/common/screens/loading_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/profile/screens/profile_settings_screen.dart';
 import '../../shared/widgets/app_error_view.dart';
 import 'app_routes.dart';
 
@@ -19,6 +21,8 @@ class AppRouter {
     AppRoutes.login: (_) => const LoginScreen(),
     AppRoutes.register: (_) => const RegisterScreen(),
     AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
+    AppRoutes.profileSettings: (_) => const ProfileSettingsScreen(),
+    AppRoutes.changePassword: (_) => const ChangePasswordScreen(),
     AppRoutes.loading: (_) => const LoadingScreen(),
     AppRoutes.error: (_) => const ErrorScreen(),
   };
@@ -101,6 +105,18 @@ class AppRouter {
           settings: settings,
           builder: (_) =>
               DashboardScreen(fullName: fullName is String ? fullName : null),
+        );
+
+      case AppRoutes.profileSettings:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const ProfileSettingsScreen(),
+        );
+
+      case AppRoutes.changePassword:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const ChangePasswordScreen(),
         );
 
       default:
