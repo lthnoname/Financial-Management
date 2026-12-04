@@ -1,5 +1,6 @@
 import 'dart:math' as math;
-
+import 'package:http/http.dart' as http;
+import '../../core/network/transaction_api.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,6 +54,7 @@ enum FlowType { expense, income }
 
 class MoneyEntry {
   MoneyEntry({
+    this.id,
     required this.title,
     required this.category,
     required this.amount,
@@ -61,6 +63,8 @@ class MoneyEntry {
     this.note = '',
     this.deleted = false,
   });
+
+  final int? id;
   String title;
   String category;
   double amount;
@@ -106,26 +110,112 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final _session = SessionManager.instance;
+  late final http.Client _httpClient;
+  late final TransactionApi _transactionApi;
   int tab = 0;
 
   @override
   void initState() {
     super.initState();
+    _httpClient = http.Client();
+    _transactionApi = TransactionApi(_httpClient);
     final passedName = widget.fullName?.trim();
     if (passedName != null && passedName.isNotEmpty) {
       _session.updateLocalProfile(fullName: passedName, notify: false);
     }
     _session.addListener(_onSessionChanged);
+
+    if (_session.isAuthenticated) {
+      _loadCategories();
+      _loadTransactions();
+    }
   }
 
   @override
   void dispose() {
     _session.removeListener(_onSessionChanged);
+    _httpClient.close();
     super.dispose();
   }
 
   void _onSessionChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadTransactions() async {
+    try {
+      final page = await _transactionApi.listTransactions();
+      final content = page['content'];
+
+      if (content is! List) {
+        throw const TransactionApiException(
+          'Phản hồi lịch sử giao dịch không hợp lệ.',
+        );
+      }
+
+      final loaded = content.map((item) {
+        final row = Map<String, dynamic>.from(item as Map);
+        final storedNote = row['note'] as String? ?? '';
+        final parts = storedNote.split(' — ');
+
+        return MoneyEntry(
+          id: row['id'] as int,
+          title: parts.first.isEmpty
+              ? (row['categoryName'] as String? ?? 'Giao dịch')
+              : parts.first,
+          category: row['categoryName'] as String? ?? 'Khác',
+          amount: (row['amount'] as num).toDouble(),
+          date: DateTime.parse(row['date'] as String),
+          type: row['type'] == 'INCOME'
+              ? FlowType.income
+              : FlowType.expense,
+          note: parts.length > 1 ? parts.skip(1).join(' — ') : '',
+        );
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        entries
+          ..clear()
+          ..addAll(loaded);
+      });
+    } on TransactionApiException catch (error) {
+      if (mounted) _snack(error.message);
+    }
+  }
+
+
+  Future<void> _loadCategories() async {
+    try {
+      final rows = await _transactionApi.listCategories();
+      if (!mounted) return;
+
+      final activeRows = rows.where((row) => row['isActive'] == true);
+
+      setState(() {
+        categories
+          ..clear()
+          ..addAll(
+            activeRows
+                .map((row) => row['name'] as String)
+                .toSet(),
+          );
+
+        _categoryIdsByTypeAndName
+          ..clear()
+          ..addEntries(
+            activeRows.map((row) {
+              final type = row['type'] as String;
+              final name = row['name'] as String;
+              final id = row['id'] as int;
+
+              return MapEntry(_categoryKey(type, name), id);
+            }),
+          );
+      });
+    } on TransactionApiException catch (error) {
+      if (mounted) _snack(error.message);
+    }
   }
 
   String get _displayName {
@@ -156,36 +246,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Lương',
     'Khác',
   ];
-  final entries = <MoneyEntry>[
-    MoneyEntry(
-      title: 'Cà phê sáng',
-      category: 'Ăn uống',
-      amount: 45000,
-      date: DateTime.now(),
-      type: FlowType.expense,
-    ),
-    MoneyEntry(
-      title: 'Đi làm',
-      category: 'Di chuyển',
-      amount: 25000,
-      date: DateTime.now(),
-      type: FlowType.expense,
-    ),
-    MoneyEntry(
-      title: 'Lương tháng',
-      category: 'Lương',
-      amount: 12000000,
-      date: DateTime.now().subtract(const Duration(days: 1)),
-      type: FlowType.income,
-    ),
-    MoneyEntry(
-      title: 'Mua thực phẩm',
-      category: 'Ăn uống',
-      amount: 185000,
-      date: DateTime.now().subtract(const Duration(days: 1)),
-      type: FlowType.expense,
-    ),
-  ];
+  final Map<String, int> _categoryIdsByTypeAndName = {};
+
+  String _categoryKey(String type, String name) => '$type::$name';
+  final entries = <MoneyEntry>[];
   final labels = const ['Tổng quan', 'Giao dịch', 'Ngân sách', 'Danh mục'];
   final navIcons = const [
     Icons.grid_view_rounded,
@@ -1649,12 +1713,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final note = TextEditingController(text: entry?.note ?? '');
     var type = entry?.type ?? FlowType.expense;
     // The demo category list uses "Lương" for income and the rest for expenses.
-    List<String> categoriesForType() => categories
-        .where(
-          (value) =>
-              type == FlowType.income ? value == 'Lương' : value != 'Lương',
-        )
-        .toList();
+    List<String> categoriesForType() {
+      final apiType = type == FlowType.income ? 'INCOME' : 'EXPENSE';
+
+      return categories
+          .where(
+            (name) => _categoryIdsByTypeAndName.containsKey(
+              _categoryKey(apiType, name),
+            ),
+          )
+          .toList();
+    }
 
     String? category = entry?.category;
     final initialCategories = categoriesForType();
@@ -1668,7 +1737,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (parsed == null || parsed <= 0) return null;
       return parsed.toDouble();
     }
+    var isSaving = false;
 
+    int? savedTransactionId = entry?.id;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -1716,11 +1787,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ],
                         selected: {type},
-                        onSelectionChanged: (value) => refresh(() {
-                          type = value.first;
-                          final available = categoriesForType();
-                          category = available.isEmpty ? null : available.first;
-                        }),
+                        onSelectionChanged: entry == null
+                          ? (value) => refresh(() {
+                              type = value.first;
+                              final available = categoriesForType();
+                              category = available.isEmpty ? null : available.first;
+                            })
+                          : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -1838,10 +1911,74 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () {
-                      if (!formKey.currentState!.validate()) return;
-                      Navigator.pop(context, true);
-                    },
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            if (!formKey.currentState!.validate()) return;
+
+                            final selectedCategory = category;
+                            if (selectedCategory == null) return;
+
+                            final apiType =
+                                type == FlowType.income ? 'INCOME' : 'EXPENSE';
+
+                            final categoryId = _categoryIdsByTypeAndName[
+                              _categoryKey(apiType, selectedCategory)
+                            ];
+
+                            if (categoryId == null) {
+                              _snack('Không tìm thấy ID danh mục. Hãy tải lại danh mục.');
+                              return;
+                            }
+
+                            refresh(() => isSaving = true);
+
+                            final titleText = title.text.trim();
+                            final noteText = note.text.trim();
+                            final combinedNote = noteText.isEmpty
+                                ? titleText
+                                : '$titleText — $noteText';
+
+                            try {
+                              final amountValue = parseAmount(amount.text)!;
+                              final dateValue = date.toIso8601String().split('T').first;
+
+                              if (entry == null) {
+                                final response = await _transactionApi.createTransaction(
+                                  type: apiType,
+                                  amount: amountValue,
+                                  categoryId: categoryId,
+                                  date: dateValue,
+                                  note: combinedNote,
+                                );
+
+                                final responseId = response['id'];
+                                if (responseId is! int) {
+                                  throw const TransactionApiException('API không trả về ID giao dịch.');
+                                }
+                                savedTransactionId = responseId;
+                              } else {
+                                final id = entry.id;
+                                if (id == null) {
+                                  throw const TransactionApiException('Giao dịch chưa có ID trên máy chủ.');
+                                }
+
+                                await _transactionApi.updateTransaction(id, {
+                                  'amount': amountValue,
+                                  'categoryId': categoryId,
+                                  'date': dateValue,
+                                  'note': combinedNote,
+                                });
+                              }
+
+                              if (!context.mounted) return;
+                              Navigator.pop(context, true);
+                            } on TransactionApiException catch (error) {
+                              if (!context.mounted) return;
+                              refresh(() => isSaving = false);
+                              _snack(error.message);
+                            }
+                          },
                     child: const Text('Lưu giao dịch'),
                   ),
                 ),
@@ -1857,6 +1994,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (entry == null) {
           entries.add(
             MoneyEntry(
+              id: savedTransactionId,
               title: title.text.trim(),
               amount: parsedAmount,
               category: category!,

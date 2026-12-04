@@ -25,7 +25,15 @@ void main() {
         );
         await tapAndSettle(tester, 'Đăng nhập');
 
-        expect(requests, ['POST /api/v1/auth/login', 'GET /api/v1/me']);
+        expect(
+          requests,
+          containsAll([
+            'POST /api/v1/auth/login',
+            'GET /api/v1/me',
+            'GET /api/v1/categories',
+            'GET /api/v1/transactions',
+          ]),
+        );
         final dashboard = tester.widget<DashboardScreen>(
           find.byType(DashboardScreen),
         );
@@ -40,8 +48,25 @@ void main() {
           });
         }
         expect(request.headers['authorization'], 'Bearer test-access');
-        return jsonResponse({'fullName': 'Tài khoản kiểm thử'});
-      }),
+
+        if (request.url.path == '/api/v1/categories') {
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+
+        if (request.url.path == '/api/v1/transactions') {
+          return jsonResponse({'content': []});
+        }
+
+        if (request.url.path == '/api/v1/me') {
+          return jsonResponse({'fullName': 'Tài khoản kiểm thử'});
+        }
+
+        throw StateError('Request không được mock: ${request.url.path}');
+              }),
     );
   });
 
@@ -89,7 +114,7 @@ void main() {
   });
 }
 
-http.Response jsonResponse(Map<String, String> body) => http.Response(
+http.Response jsonResponse(Map<String, dynamic> body) => http.Response(
   jsonEncode(body),
   200,
   headers: {'content-type': 'application/json; charset=utf-8'},
