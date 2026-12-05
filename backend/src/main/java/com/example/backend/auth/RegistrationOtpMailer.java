@@ -26,7 +26,7 @@ public class RegistrationOtpMailer {
         this.from = from;
     }
 
-    public record Requested(Integer userId, String email, String code, OtpToken.Purpose purpose) {}
+    public record Requested(String email, String code, OtpToken.Purpose purpose) {}
 
     @TransactionalEventListener
     public void send(Requested event) {
@@ -45,8 +45,8 @@ public class RegistrationOtpMailer {
         try {
             mailSender.send(message);
         } catch (MailException error) {
-            log.warn("Không gửi được OTP cho userId={}, purpose={}, loại lỗi={}",
-                    event.userId(), event.purpose(), error.getClass().getSimpleName());
+            log.warn("Không gửi được OTP, purpose={}, loại lỗi={}",
+                    event.purpose(), error.getClass().getSimpleName());
         }
     }
 }

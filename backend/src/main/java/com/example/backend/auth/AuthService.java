@@ -19,6 +19,7 @@ import com.example.backend.user.UserRepository;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final PendingRegistrationRepository pendingRegistrationRepository;
     private final OtpTokenRepository otpTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,6 +34,7 @@ public class AuthService {
 
     public AuthService(
         UserRepository userRepository,
+        PendingRegistrationRepository pendingRegistrationRepository,
         OtpTokenRepository otpTokenRepository,
         RefreshTokenRepository refreshTokenRepository,
         PasswordEncoder passwordEncoder,
@@ -44,6 +46,7 @@ public class AuthService {
         long refreshTokenExpirationDays
         ) {
         this.userRepository = userRepository;
+        this.pendingRegistrationRepository = pendingRegistrationRepository;
         this.otpTokenRepository = otpTokenRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -60,28 +63,59 @@ public class AuthService {
             throw new AuthException(HttpStatus.CONFLICT, "Người dùng đã tồn tại");
         }
 
-        User user = new User(
-                normalizedIdentifier,
-                passwordEncoder.encode(request.getPassword()),
-                request.getFullName().trim(),
-                true
-        );
-        user.setEmail(request.getEmail().trim());
+        LocalDateTime now = LocalDateTime.now();
+        pendingRegistrationRepository.deleteAllByExpiresAtBefore(now);
+        PendingRegistration pending = pendingRegistrationRepository
+                .findByIdentifierForUpdate(normalizedIdentifier)
+                .orElse(null);
 
-        User savedUser = userRepository.save(user);
+        if (pending != null && pending.getOtpSentAt().isAfter(
+                now.minusSeconds(OTP_RESEND_COOLDOWN_SECONDS)
+        )) {
+            return new RegisterResponse(
+                    null,
+                    true,
+                    "Đăng ký đang chờ xác thực. Vui lòng kiểm tra email để lấy mã OTP."
+            );
+        }
 
-        OtpToken token = createOtp(savedUser, OtpToken.Purpose.VERIFY_ACCOUNT);
+        String otp = String.format("%06d", secureRandom.nextInt(1_000_000));
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        String fullName = request.getFullName().trim();
+        String email = request.getEmail().trim();
+        LocalDateTime expiresAt = now.plusMinutes(OTP_EXPIRY_MINUTES);
+
+        if (pending == null) {
+            pending = new PendingRegistration(
+                    normalizedIdentifier,
+                    encodedPassword,
+                    fullName,
+                    email,
+                    passwordEncoder.encode(otp),
+                    now,
+                    expiresAt
+            );
+        } else {
+            pending.renew(
+                    encodedPassword,
+                    fullName,
+                    email,
+                    passwordEncoder.encode(otp),
+                    now,
+                    expiresAt
+            );
+        }
+        pendingRegistrationRepository.save(pending);
 
         events.publishEvent(new RegistrationOtpMailer.Requested(
-                savedUser.getId(),
-                savedUser.getEmail(),
-                token.getOtpCode(),
+                email,
+                otp,
                 OtpToken.Purpose.VERIFY_ACCOUNT
         ));
 
         return new RegisterResponse(
-                savedUser.getId(),
-                savedUser.getVerificationRequired(),
+                null,
+                true,
                 "Đăng ký thành công. Vui lòng xác thực mã OTP."
         );
     }
@@ -90,9 +124,56 @@ public class AuthService {
     public VerifyOtpResponse verifyOtp(VerifyOtpRequest request) {
         String identifier = normalizeIdentifier(request.identifier());
 
-        userRepository.findByIdentifier(identifier).orElseThrow(() -> new AuthException(
-                HttpStatus.BAD_REQUEST, "OTP không hợp lệ"
-        ));
+        PendingRegistration pending = pendingRegistrationRepository
+                .findByIdentifierForUpdate(identifier)
+                .orElse(null);
+
+        if (pending == null) {
+            return verifyLegacyRegistrationOtp(identifier, request.otp());
+        }
+
+        if (pending.isExpired()) {
+            pendingRegistrationRepository.delete(pending);
+            throw new AuthException(HttpStatus.GONE, "Mã OTP đã hết hạn");
+        }
+
+        if (pending.getAttemptCount() >= MAX_OTP_ATTEMPTS) {
+            throw new AuthException(
+                    HttpStatus.BAD_REQUEST,
+                    "Bạn đã nhập sai OTP quá số lần cho phép"
+            );
+        }
+
+        if (!passwordEncoder.matches(request.otp(), pending.getOtpHash())) {
+            pending.increaseAttempt();
+            pendingRegistrationRepository.save(pending);
+            throw new AuthException(HttpStatus.BAD_REQUEST, "OTP không chính xác");
+        }
+
+        if (userRepository.existsByIdentifier(identifier)) {
+            pendingRegistrationRepository.delete(pending);
+            throw new AuthException(HttpStatus.CONFLICT, "Người dùng đã tồn tại");
+        }
+
+        User user = new User(
+                pending.getIdentifier(),
+                pending.getPassword(),
+                pending.getFullName(),
+                false
+        );
+        user.setEmail(pending.getEmail());
+        userRepository.save(user);
+        pendingRegistrationRepository.delete(pending);
+
+        return new VerifyOtpResponse(true, "Xác thực tài khoản thành công.");
+    }
+
+    private VerifyOtpResponse verifyLegacyRegistrationOtp(String identifier, String otp) {
+        User user = userRepository.findByIdentifier(identifier)
+                .filter(existing -> Boolean.TRUE.equals(existing.getVerificationRequired()))
+                .orElseThrow(() -> new AuthException(
+                        HttpStatus.BAD_REQUEST, "OTP không hợp lệ"
+                ));
 
         OtpToken token = otpTokenRepository
                 .findTopByUserIdentifierAndPurposeAndUsedFalseOrderByCreatedAtDesc(
@@ -105,26 +186,22 @@ public class AuthService {
         if (token.isExpired()) {
             throw new AuthException(HttpStatus.GONE, "Mã OTP đã hết hạn");
         }
-
         if (token.getAttemptCount() >= MAX_OTP_ATTEMPTS) {
             throw new AuthException(
                     HttpStatus.BAD_REQUEST,
                     "Bạn đã nhập sai OTP quá số lần cho phép"
             );
         }
-
-        if (!token.getOtpCode().equals(request.otp())) {
+        if (!token.getOtpCode().equals(otp)) {
             token.increaseAttempt();
             otpTokenRepository.save(token);
             throw new AuthException(HttpStatus.BAD_REQUEST, "OTP không chính xác");
         }
 
         token.markUsed();
-        User user = userRepository.findByIdentifier(identifier).orElseThrow();
         user.setVerificationRequired(false);
         otpTokenRepository.save(token);
         userRepository.save(user);
-
         return new VerifyOtpResponse(true, "Xác thực tài khoản thành công.");
     }
 
@@ -153,7 +230,7 @@ public class AuthService {
 
         OtpToken token = createOtp(user, OtpToken.Purpose.RESET_PASSWORD);
         events.publishEvent(new RegistrationOtpMailer.Requested(
-                user.getId(), user.getEmail(), token.getOtpCode(), OtpToken.Purpose.RESET_PASSWORD
+                user.getEmail(), token.getOtpCode(), OtpToken.Purpose.RESET_PASSWORD
         ));
         return new MessageResponse("Đã yêu cầu gửi mã khôi phục mật khẩu.");
     }
