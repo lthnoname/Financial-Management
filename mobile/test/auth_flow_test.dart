@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app.dart';
 import 'package:mobile/core/routing/app_routes.dart';
+import 'package:mobile/features/auth/screens/login_screen.dart';
 import 'package:mobile/features/dashboard/dashboard_screen.dart';
 
 void main() {
@@ -98,7 +99,7 @@ void main() {
           '/api/v1/auth/forgot-password',
           '/api/v1/auth/reset-password',
         ]);
-        expect(find.text('Login screen'), findsOneWidget);
+        expect(find.byType(LoginScreen), findsOneWidget);
       },
       () => MockClient((request) async {
         requests.add(request.url.path);
