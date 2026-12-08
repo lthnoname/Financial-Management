@@ -59,6 +59,7 @@ class AppButton extends StatelessWidget {
               height: _spinnerSize,
               child: CircularProgressIndicator(
                 strokeWidth: 2.2,
+                strokeCap: StrokeCap.round,
                 valueColor: AlwaysStoppedAnimation<Color>(colors.foreground),
               ),
             ),
@@ -84,9 +85,11 @@ class AppButton extends StatelessWidget {
     );
 
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       side: colors.borderSide,
     );
+
+    final minSize = Size(isFullWidth ? double.infinity : 44, _minHeight);
 
     Widget button;
     switch (variant) {
@@ -96,6 +99,7 @@ class AppButton extends StatelessWidget {
           style: TextButton.styleFrom(
             foregroundColor: colors.foreground,
             disabledForegroundColor: AppColors.disabledText,
+            minimumSize: minSize,
             padding: edgeInsets,
             shape: buttonShape,
           ),
@@ -106,8 +110,10 @@ class AppButton extends StatelessWidget {
         button = OutlinedButton(
           onPressed: _canPress ? onPressed : null,
           style: OutlinedButton.styleFrom(
+            backgroundColor: AppColors.surface,
             foregroundColor: colors.foreground,
             disabledForegroundColor: AppColors.disabledText,
+            minimumSize: minSize,
             padding: edgeInsets,
             side: colors.borderSide,
             shape: buttonShape,
@@ -126,6 +132,8 @@ class AppButton extends StatelessWidget {
             disabledBackgroundColor: AppColors.disabled,
             disabledForegroundColor: AppColors.disabledText,
             elevation: 0,
+            shadowColor: Colors.transparent,
+            minimumSize: minSize,
             padding: edgeInsets,
             shape: buttonShape,
           ),
@@ -134,35 +142,67 @@ class AppButton extends StatelessWidget {
         break;
     }
 
-    if (isFullWidth) {
-      return SizedBox(
-        width: double.infinity,
+    if (_canPress && variant == AppButtonVariant.primary) {
+      button = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
         child: button,
       );
     }
 
-    return button;
+    final wrapped = Semantics(
+      button: true,
+      enabled: _canPress,
+      label: label,
+      child: isFullWidth
+          ? SizedBox(
+              width: double.infinity,
+              child: button,
+            )
+          : button,
+    );
+
+    return wrapped;
+  }
+
+  double get _minHeight {
+    switch (size) {
+      case AppButtonSize.small:
+        return 44;
+      case AppButtonSize.medium:
+        return 48;
+      case AppButtonSize.large:
+        return 54;
+    }
   }
 
   EdgeInsets get _padding {
     switch (size) {
       case AppButtonSize.small:
-        return const EdgeInsets.symmetric(horizontal: 14, vertical: 8);
+        return const EdgeInsets.symmetric(horizontal: 14, vertical: 10);
       case AppButtonSize.medium:
-        return const EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+        return const EdgeInsets.symmetric(horizontal: 20, vertical: 13);
       case AppButtonSize.large:
-        return const EdgeInsets.symmetric(horizontal: 24, vertical: 18);
+        return const EdgeInsets.symmetric(horizontal: 24, vertical: 16);
     }
   }
 
   TextStyle get _textStyle {
     switch (size) {
       case AppButtonSize.small:
-        return AppTextStyles.button.copyWith(fontSize: 13);
+        return AppTextStyles.button.copyWith(fontSize: 13.5);
       case AppButtonSize.medium:
         return AppTextStyles.button.copyWith(fontSize: 15);
       case AppButtonSize.large:
-        return AppTextStyles.button.copyWith(fontSize: 16);
+        return AppTextStyles.button.copyWith(fontSize: 15.5);
     }
   }
 
@@ -184,7 +224,7 @@ class AppButton extends StatelessWidget {
       case AppButtonSize.medium:
         return 19;
       case AppButtonSize.large:
-        return 22;
+        return 20;
     }
   }
 
@@ -193,7 +233,9 @@ class AppButton extends StatelessWidget {
       return _ButtonColors(
         background: AppColors.disabled,
         foreground: AppColors.disabledText,
-        borderSide: BorderSide.none,
+        borderSide: variant == AppButtonVariant.outlined
+            ? const BorderSide(color: AppColors.border)
+            : BorderSide.none,
       );
     }
 
@@ -212,9 +254,9 @@ class AppButton extends StatelessWidget {
         );
       case AppButtonVariant.outlined:
         return _ButtonColors(
-          background: Colors.transparent,
+          background: AppColors.surface,
           foreground: AppColors.primary,
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
         );
       case AppButtonVariant.text:
         return _ButtonColors(

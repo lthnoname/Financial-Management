@@ -25,7 +25,9 @@ class AppLoadingIndicator extends StatelessWidget {
               width: size,
               height: size,
               child: CircularProgressIndicator(
-                strokeWidth: 3.0,
+                strokeWidth: 3.2,
+                strokeCap: StrokeCap.round,
+                backgroundColor: AppColors.primaryContainer,
                 valueColor: AlwaysStoppedAnimation<Color>(
                   color ?? AppColors.primary,
                 ),
@@ -33,11 +35,12 @@ class AppLoadingIndicator extends StatelessWidget {
             ),
           ),
           if (message != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               message!,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,
+                fontWeight: FontWeight.w500,
               ),
               textAlign: TextAlign.center,
             ),
@@ -68,26 +71,28 @@ class AppLoadingOverlay extends StatelessWidget {
         if (isLoading)
           Positioned.fill(
             child: Container(
-              color: Colors.black.withValues(alpha: 0.35),
+              color: AppColors.textPrimary.withValues(alpha: 0.35),
               child: Center(
                 child: Container(
+                  constraints: const BoxConstraints(minWidth: 180, maxWidth: 260),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
-                    vertical: 20,
+                    vertical: 22,
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+                        color: AppColors.textPrimary.withValues(alpha: 0.12),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
                       ),
                     ],
                   ),
                   child: AppLoadingIndicator(
-                    size: 32,
+                    size: 34,
                     message: message,
                   ),
                 ),

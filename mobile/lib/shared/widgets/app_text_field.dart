@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -19,6 +20,8 @@ class AppTextField extends StatefulWidget {
     this.readOnly = false,
     this.keyboardType,
     this.textInputAction,
+    this.autofillHints,
+    this.inputFormatters,
     this.validator,
     this.onChanged,
     this.onSubmitted,
@@ -40,6 +43,8 @@ class AppTextField extends StatefulWidget {
   final bool readOnly;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
@@ -52,11 +57,48 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _obscureText;
+  FocusNode? _internalFocusNode;
+  bool _isFocused = false;
+
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
     _obscureText = widget.isPassword;
+    _effectiveFocusNode.addListener(_handleFocusChange);
+    _isFocused = _effectiveFocusNode.hasFocus;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _internalFocusNode)
+          ?.removeListener(_handleFocusChange);
+      if (widget.focusNode != null) {
+        _internalFocusNode?.dispose();
+        _internalFocusNode = null;
+      }
+      _effectiveFocusNode.addListener(_handleFocusChange);
+      _isFocused = _effectiveFocusNode.hasFocus;
+    }
+  }
+
+  @override
+  void dispose() {
+    _effectiveFocusNode.removeListener(_handleFocusChange);
+    _internalFocusNode?.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (!mounted) return;
+    final hasFocus = _effectiveFocusNode.hasFocus;
+    if (hasFocus != _isFocused) {
+      setState(() => _isFocused = hasFocus);
+    }
   }
 
   void _toggleObscure() {
@@ -67,6 +109,11 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final isEditable = widget.enabled && !widget.readOnly;
+    final iconColor = !widget.enabled
+        ? AppColors.disabledText
+        : (_isFocused ? AppColors.primary : AppColors.textSecondary);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -74,13 +121,15 @@ class _AppTextFieldState extends State<AppTextField> {
         if (widget.label != null) ...[
           Row(
             children: [
-              Text(
-                widget.label!,
-                style: AppTextStyles.label.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: widget.enabled
-                      ? AppColors.textPrimary
-                      : AppColors.disabledText,
+              Flexible(
+                child: Text(
+                  widget.label!,
+                  style: AppTextStyles.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: widget.enabled
+                        ? AppColors.textPrimary
+                        : AppColors.disabledText,
+                  ),
                 ),
               ),
               if (widget.isRequired)
@@ -88,7 +137,7 @@ class _AppTextFieldState extends State<AppTextField> {
                   ' *',
                   style: TextStyle(
                     color: AppColors.error,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
             ],
@@ -97,30 +146,41 @@ class _AppTextFieldState extends State<AppTextField> {
         ],
         TextFormField(
           controller: widget.controller,
-          focusNode: widget.focusNode,
+          focusNode: _effectiveFocusNode,
           obscureText: _obscureText,
           enabled: widget.enabled,
           readOnly: widget.readOnly,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
+          autofillHints: widget.autofillHints,
+          inputFormatters: widget.inputFormatters,
           validator: widget.validator,
           onChanged: widget.onChanged,
           onFieldSubmitted: widget.onSubmitted,
           onTap: widget.onTap,
           maxLines: widget.isPassword ? 1 : widget.maxLines,
           style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w500,
             color: widget.enabled
                 ? AppColors.textPrimary
-                : AppColors.disabledText,
+                : AppColors.textSecondary,
           ),
           decoration: InputDecoration(
+            filled: true,
+            fillColor: isEditable
+                ? (_isFocused ? AppColors.surface : AppColors.inputFill)
+                : AppColors.inputDisabledFill,
             hintText: widget.hintText,
             helperText: widget.helperText,
             errorText: widget.errorText,
+            errorMaxLines: 2,
             prefixIcon: widget.prefixIcon != null
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: widget.prefixIcon,
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: iconColor, size: 20),
+                      child: widget.prefixIcon!,
+                    ),
                   )
                 : null,
             prefixIconConstraints: const BoxConstraints(
@@ -129,6 +189,11 @@ class _AppTextFieldState extends State<AppTextField> {
             ),
             suffixIcon: widget.isPassword
                 ? IconButton(
+                    tooltip: _obscureText ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
                     icon: Icon(
                       _obscureText
                           ? Icons.visibility_outlined
