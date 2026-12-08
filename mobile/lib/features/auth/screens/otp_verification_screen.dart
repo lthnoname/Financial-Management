@@ -1,13 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../widgets/auth_ui_components.dart';
 
 enum OtpMode { register, forgotPassword }
 
@@ -56,6 +57,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             if (_controllers[index].text.isEmpty && index > 0) {
               _controllers[index - 1].clear();
               _focusNodes[index - 1].requestFocus();
+              setState(() {});
               return KeyEventResult.handled;
             }
           }
@@ -63,6 +65,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         },
       ),
     );
+    for (final node in _focusNodes) {
+      node.addListener(() {
+        if (mounted) setState(() {});
+      });
+    }
     if (widget.args.mode == OtpMode.forgotPassword) _startCountdown();
   }
 
@@ -93,31 +100,46 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   String get _currentOtp => _controllers.map((c) => c.text).join();
 
-  void _onDigitChanged(int index, String value) {
-    if (_errorMessage != null) {
-      setState(() => _errorMessage = null);
-    }
+  void _setDigit(int index, String digit) {
+    _controllers[index].value = TextEditingValue(
+      text: digit,
+      selection: TextSelection.collapsed(offset: digit.length),
+    );
+  }
 
-    if (value.length > 1) {
-      // Handles pasting full OTP
-      final digits = value.replaceAll(RegExp(r'\D'), '');
-      for (int i = 0; i < _otpLength && i < digits.length; i++) {
-        _controllers[i].text = digits[i];
+  void _onDigitChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+
+    if (digits.length > 1) {
+      final start = digits.length >= _otpLength ? 0 : index;
+      var filledLast = start;
+      for (int offset = 0;
+          offset < digits.length && start + offset < _otpLength;
+          offset++) {
+        filledLast = start + offset;
+        _setDigit(filledLast, digits[offset]);
       }
-      final nextFocus = digits.length < _otpLength
-          ? digits.length
-          : _otpLength - 1;
-      _focusNodes[nextFocus].requestFocus();
+      if (filledLast < _otpLength - 1) {
+        _focusNodes[filledLast + 1].requestFocus();
+      } else {
+        _focusNodes[filledLast].unfocus();
+      }
+      setState(() => _errorMessage = null);
       return;
     }
 
-    if (value.isNotEmpty) {
+    if (digits.isNotEmpty) {
+      if (_controllers[index].text != digits) {
+        _setDigit(index, digits);
+      }
       if (index < _otpLength - 1) {
         _focusNodes[index + 1].requestFocus();
       } else {
         _focusNodes[index].unfocus();
       }
     }
+
+    setState(() => _errorMessage = null);
   }
 
   Future<void> _handleVerify() async {
@@ -192,274 +214,217 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
   }
 
+  Widget _buildOtpCell(int index, double boxWidth) {
+    final hasText = _controllers[index].text.isNotEmpty;
+    final hasFocus = _focusNodes[index].hasFocus;
+    final hasError = _errorMessage != null;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: boxWidth,
+      height: (boxWidth * 1.18).clamp(48.0, 58.0),
+      decoration: BoxDecoration(
+        color: hasError
+            ? AppColors.errorLight.withValues(alpha: 0.45)
+            : (hasText ? AppColors.primaryContainer : AppColors.inputFill),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasError
+              ? AppColors.error
+              : (hasFocus
+                  ? AppColors.primary
+                  : (hasText
+                      ? AppColors.primary.withValues(alpha: 0.45)
+                      : AppColors.border)),
+          width: hasFocus ? 2 : 1.4,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: TextField(
+        controller: _controllers[index],
+        focusNode: _focusNodes[index],
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        autofillHints: index == 0 ? const [AutofillHints.oneTimeCode] : null,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: AppTextStyles.otpDigit,
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
+          contentPadding: EdgeInsets.zero,
+          isCollapsed: true,
+        ),
+        onChanged: (val) => _onDigitChanged(index, val),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 600;
+    final isForgot = widget.args.mode == OtpMode.forgotPassword;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('Xác thực OTP'),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 32 : 20,
-                vertical: 16,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  decoration: isWide
-                      ? BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        )
-                      : null,
-                  padding: EdgeInsets.all(isWide ? 32 : 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Security Icon with Squircle background
-                      Center(
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.08,
-                                ),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.mark_email_read_outlined,
-                            color: AppColors.primary,
-                            size: 38,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Nhập mã xác thực',
-                        style: AppTextStyles.h1,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Mã xác thực gồm 6 số đã được gửi tới tài khoản:',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 6),
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer.withValues(
-                              alpha: 0.5,
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            widget.args.username,
-                            style: AppTextStyles.titleMedium.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
+    return AuthPageShell(
+      appBar: AppBar(
+        title: const Text('Xác thực OTP'),
+        backgroundColor: Colors.transparent,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AuthStepIndicator(
+            currentStep: 2,
+            totalSteps: isForgot ? 3 : 2,
+            label: 'Xác thực mã OTP',
+          ),
+          const SizedBox(height: 18),
 
-                      // Responsive 6-digit OTP Input Fields
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final totalWidth = constraints.maxWidth;
-                          const gap = 8.0;
-                          final boxWidth =
-                              ((totalWidth - (gap * (_otpLength - 1))) /
-                                      _otpLength)
-                                  .clamp(38.0, 52.0);
-
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(_otpLength, (index) {
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  right: index < _otpLength - 1 ? gap : 0,
-                                ),
-                                child: SizedBox(
-                                  width: boxWidth,
-                                  height: boxWidth * 1.2,
-                                  child: TextField(
-                                    controller: _controllers[index],
-                                    focusNode: _focusNodes[index],
-                                    keyboardType: TextInputType.number,
-                                    textAlign: TextAlign.center,
-                                    style: AppTextStyles.h2.copyWith(
-                                      color: AppColors.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    maxLength: 1,
-                                    decoration: InputDecoration(
-                                      counterText: '',
-                                      contentPadding: EdgeInsets.zero,
-                                      filled: true,
-                                      fillColor:
-                                          _controllers[index].text.isNotEmpty
-                                          ? AppColors.primaryContainer
-                                                .withValues(alpha: 0.3)
-                                          : AppColors.surface,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                        borderSide: const BorderSide(
-                                          color: AppColors.border,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                        borderSide: BorderSide(
-                                          color: _errorMessage != null
-                                              ? AppColors.error
-                                              : AppColors.border,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                        borderSide: const BorderSide(
-                                          color: AppColors.primary,
-                                          width: 2.0,
-                                        ),
-                                      ),
-                                    ),
-                                    onChanged: (val) =>
-                                        _onDigitChanged(index, val),
-                                  ),
-                                ),
-                              );
-                            }),
-                          );
-                        },
-                      ),
-
-                      // Error message
-                      if (_errorMessage != null) ...[
-                        const SizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.error_outline_rounded,
-                              color: AppColors.error,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                _errorMessage!,
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-
-                      const SizedBox(height: 24),
-
-                      // Resend Countdown
-                      if (widget.args.mode == OtpMode.forgotPassword)
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              _resendCountdown > 0
-                                  ? 'Gửi lại mã sau (${_resendCountdown}s)'
-                                  : 'Chưa nhận được mã? ',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            if (_resendCountdown == 0)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _handleResend,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    'Gửi lại ngay',
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-
-                      if (widget.args.mode == OtpMode.forgotPassword)
-                        const SizedBox(height: 28),
-
-                      // Verify Button
-                      AppButton(
-                        label: widget.args.mode == OtpMode.forgotPassword
-                            ? 'Tiếp tục'
-                            : 'Xác thực OTP',
-                        isLoading: _isLoading,
-                        size: AppButtonSize.large,
-                        icon: Icons.verified_user_outlined,
-                        onPressed: _handleVerify,
-                      ),
-                    ],
-                  ),
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                child: const Icon(
+                  Icons.mark_email_read_outlined,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Nhập mã xác thực', style: AppTextStyles.h2),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Mã 6 chữ số đã gửi cho tài khoản:',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      widget.args.username,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 26),
+
+          // 3-3 Grouped Responsive OTP Input Boxes (paste-friendly)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 6.0;
+              const groupDividerWidth = 14.0;
+              final available = constraints.maxWidth -
+                  (gap * (_otpLength - 2)) -
+                  groupDividerWidth;
+              final boxWidth = (available / _otpLength).clamp(38.0, 48.0);
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (int i = 0; i < 3; i++) ...[
+                    _buildOtpCell(i, boxWidth),
+                    if (i < 2) const SizedBox(width: gap),
+                  ],
+                  SizedBox(
+                    width: groupDividerWidth,
+                    child: Center(
+                      child: Container(
+                        width: 6,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: AppColors.textTertiary,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                  for (int i = 3; i < _otpLength; i++) ...[
+                    _buildOtpCell(i, boxWidth),
+                    if (i < _otpLength - 1) const SizedBox(width: gap),
+                  ],
+                ],
+              );
+            },
+          ),
+
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 14),
+            AppErrorBanner(message: _errorMessage!),
+          ],
+
+          const SizedBox(height: 22),
+
+          if (isForgot) ...[
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _resendCountdown > 0
+                      ? 'Gửi lại mã sau (${_resendCountdown}s)'
+                      : 'Chưa nhận được mã?',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (_resendCountdown == 0)
+                  TextButton(
+                    onPressed: _handleResend,
+                    child: const Text('Gửi lại ngay'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          AppButton(
+            label: isForgot ? 'Tiếp tục' : 'Xác thực OTP',
+            isLoading: _isLoading,
+            size: AppButtonSize.large,
+            icon: Icons.verified_user_outlined,
+            onPressed: _handleVerify,
+          ),
+        ],
       ),
     );
   }
