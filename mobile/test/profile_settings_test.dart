@@ -235,25 +235,31 @@ void main() {
     await tester.pump();
     expect(find.text('Hiển thị: \$1,234.50'), findsOneWidget);
 
-    final saveSettingsBtn = find.text('Lưu thiết lập');
-    await tester.ensureVisible(saveSettingsBtn);
+    final saveSettingsBtn =
+        find.widgetWithText(ElevatedButton, 'Lưu thiết lập');
+    Future<void> tapSaveSettings() async {
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveSettingsBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(saveSettingsBtn);
+      await tester.pump();
+    }
+
     await tester.enterText(openingBalanceField, '1');
     await tester.enterText(openingBalanceField, '');
-    await tester.tap(saveSettingsBtn);
-    await tester.pump();
+    await tapSaveSettings();
     expect(find.text('Vui lòng nhập số dư đầu kỳ'), findsOneWidget);
 
     await tester.enterText(openingBalanceField, '123.456');
-    await tester.tap(saveSettingsBtn);
-    await tester.pump();
+    await tapSaveSettings();
     expect(
       find.text('Nhập số tiền hợp lệ, tối đa 2 chữ số thập phân'),
       findsOneWidget,
     );
 
     await tester.enterText(openingBalanceField, '10000000000000');
-    await tester.tap(saveSettingsBtn);
-    await tester.pump();
+    await tapSaveSettings();
     expect(find.text('Số tiền vượt quá giới hạn cho phép'), findsOneWidget);
     expect(SessionManager.instance.openingBalance, 0);
   });
