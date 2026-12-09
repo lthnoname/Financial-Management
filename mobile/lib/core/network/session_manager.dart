@@ -50,7 +50,7 @@ class SessionManager extends ChangeNotifier {
   static final SessionManager instance = SessionManager._();
 
   static const String defaultCurrency = 'VND';
-  static const String defaultTimezone = 'Asia/Saigon';
+  static const String defaultTimezone = 'Asia/Ho_Chi_Minh';
 
   static const List<CurrencyOption> supportedCurrencies = [
     CurrencyOption(
@@ -110,10 +110,6 @@ class SessionManager extends ChangeNotifier {
   ];
 
   static const List<TimezoneOption> supportedTimezones = [
-    TimezoneOption(
-      id: 'Asia/Saigon',
-      label: 'Asia/Saigon (Việt Nam, UTC+7)',
-    ),
     TimezoneOption(
       id: 'Asia/Ho_Chi_Minh',
       label: 'Asia/Ho_Chi_Minh (Việt Nam, UTC+7)',
