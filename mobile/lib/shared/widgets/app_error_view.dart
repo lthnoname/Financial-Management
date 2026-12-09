@@ -23,21 +23,34 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: 76,
+              height: 76,
               decoration: const BoxDecoration(
                 color: AppColors.errorLight,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                color: AppColors.error,
-                size: 32,
+              child: Center(
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: AppColors.error,
+                    size: 28,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -47,15 +60,18 @@ class AppErrorView extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            Text(
-              message,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 340),
+              child: Text(
+                message,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
             if (onRetry != null) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
               AppButton(
                 label: retryText,
                 variant: AppButtonVariant.primary,
@@ -86,15 +102,23 @@ class AppErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.errorLight,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.dangerBorder),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          Container(
+            width: 4,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: AppColors.error,
+              borderRadius: BorderRadius.horizontal(left: Radius.circular(12)),
+            ),
+          ),
+          const SizedBox(width: 12),
           const Icon(
             Icons.error_outline_rounded,
             color: AppColors.error,
@@ -102,25 +126,28 @@ class AppErrorBanner extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              message,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.error,
-                fontWeight: FontWeight.w500,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                message,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
-          if (onDismiss != null) ...[
-            const SizedBox(width: 6),
-            GestureDetector(
-              onTap: onDismiss,
-              child: const Icon(
+          if (onDismiss != null)
+            IconButton(
+              tooltip: 'Đóng thông báo',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: onDismiss,
+              icon: const Icon(
                 Icons.close_rounded,
                 color: AppColors.error,
                 size: 18,
               ),
             ),
-          ],
         ],
       ),
     );

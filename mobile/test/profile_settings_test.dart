@@ -91,21 +91,27 @@ void main() {
             ]),
           );
 
-          // Change currency to USD
-          final currencyDropdown = find.byType(DropdownButtonFormField<String>).at(0);
-          await tester.ensureVisible(currencyDropdown);
-          await tester.tap(currencyDropdown);
+          // Open Currency Bottom Sheet and select USD
+          final currencyRow = find.byKey(const Key('currency_setting_row'));
+          await tester.ensureVisible(currencyRow);
+          await tester.tap(currencyRow);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('USD — Đô la Mỹ').last);
+          expect(find.text('Chọn đơn vị tiền tệ'), findsOneWidget);
+          await tester.tap(find.text('Đô la Mỹ').last);
           await tester.pumpAndSettle();
 
-          // Change timezone to Asia/Tokyo
-          final timezoneDropdown = find.byType(DropdownButtonFormField<String>).at(1);
-          await tester.ensureVisible(timezoneDropdown);
-          await tester.tap(timezoneDropdown);
+          // Open Timezone Bottom Sheet, search Tokyo, and select Asia/Tokyo
+          final timezoneRow = find.byKey(const Key('timezone_setting_row'));
+          await tester.ensureVisible(timezoneRow);
+          await tester.tap(timezoneRow);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Asia/Tokyo (Nhật Bản, UTC+9)').last);
+          expect(find.text('Chọn múi giờ hiển thị'), findsOneWidget);
+          await tester.enterText(find.byType(TextField).last, 'Tokyo');
           await tester.pumpAndSettle();
+          await tester.tap(find.text('Asia/Tokyo').last);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Chưa lưu'), findsOneWidget);
 
           final saveSettingsBtn = find.text('Lưu thiết lập');
           await tester.ensureVisible(saveSettingsBtn);

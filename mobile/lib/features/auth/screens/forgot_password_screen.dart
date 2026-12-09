@@ -5,6 +5,7 @@ import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../widgets/auth_ui_components.dart';
 import 'otp_verification_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -65,160 +66,96 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 600;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('Khôi phục mật khẩu'),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 32 : 20,
-                vertical: 16,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  decoration: isWide
-                      ? BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        )
-                      : null,
-                  padding: EdgeInsets.all(isWide ? 32 : 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Header Brand Icon
-                      Center(
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.08,
-                                ),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.lock_reset_rounded,
-                            color: AppColors.primary,
-                            size: 40,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Quên mật khẩu?',
-                        style: AppTextStyles.h1,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Nhập tên tài khoản của bạn để nhận mã OTP xác thực và thiết lập lại mật khẩu mới',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-
-                      // Username input
-                      AppTextField(
-                        label: 'Tên đăng nhập',
-                        hintText: 'Nhập tên tài khoản của bạn',
-                        controller: _usernameController,
-                        errorText: _usernameError,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _handleSubmit(),
-                        prefixIcon: const Icon(
-                          Icons.account_circle_outlined,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_usernameError != null) {
-                            setState(() => _usernameError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 28),
-
-                      // Submit Button
-                      AppButton(
-                        label: 'Gửi mã xác nhận',
-                        isLoading: _isLoading,
-                        size: AppButtonSize.large,
-                        icon: Icons.send_rounded,
-                        onPressed: _handleSubmit,
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Link back to Login
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'Nhớ lại mật khẩu? ',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => Navigator.of(context).pop(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Text(
-                                'Đăng nhập ngay',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return AuthPageShell(
+      appBar: AppBar(
+        title: const Text('Khôi phục mật khẩu'),
+        backgroundColor: Colors.transparent,
+      ),
+      footerWidget: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Nhớ lại mật khẩu?',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
-        ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Đăng nhập ngay'),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AuthStepIndicator(
+            currentStep: 1,
+            totalSteps: 3,
+            label: 'Xác định tài khoản',
+          ),
+          const SizedBox(height: 18),
+
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.lock_reset_rounded,
+                  color: AppColors.primary,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Quên mật khẩu?', style: AppTextStyles.h2),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Nhận mã OTP 6 số để đặt lại mật khẩu mới.',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          AppTextField(
+            label: 'Tên đăng nhập',
+            hintText: 'Nhập tên tài khoản của bạn',
+            controller: _usernameController,
+            errorText: _usernameError,
+            autofillHints: const [AutofillHints.username],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _handleSubmit(),
+            prefixIcon: const Icon(Icons.account_circle_outlined),
+            onChanged: (_) {
+              if (_usernameError != null) {
+                setState(() => _usernameError = null);
+              }
+            },
+          ),
+          const SizedBox(height: 24),
+
+          AppButton(
+            label: 'Gửi mã xác nhận',
+            isLoading: _isLoading,
+            size: AppButtonSize.large,
+            icon: Icons.send_rounded,
+            onPressed: _handleSubmit,
+          ),
+        ],
       ),
     );
   }

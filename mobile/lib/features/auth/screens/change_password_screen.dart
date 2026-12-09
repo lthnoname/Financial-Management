@@ -5,6 +5,7 @@ import '../../../core/network/auth_api.dart';
 import '../../../core/network/session_manager.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../widgets/auth_ui_components.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -139,175 +140,142 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 600;
+    final oldPassword = _oldPasswordController.text;
+    final newPassword = _newPasswordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('Đổi mật khẩu'),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 32 : 20,
-                vertical: 16,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  decoration: isWide
-                      ? BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        )
-                      : null,
-                  padding: EdgeInsets.all(isWide ? 32 : 8),
+    return AuthPageShell(
+      appBar: AppBar(
+        title: const Text('Đổi mật khẩu'),
+        backgroundColor: Colors.transparent,
+      ),
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.lock_person_rounded,
+                    color: AppColors.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header Icon
-                      Center(
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.08),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.lock_person_rounded,
-                            color: AppColors.primary,
-                            size: 38,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
+                      Text('Bảo mật tài khoản', style: AppTextStyles.h2),
+                      const SizedBox(height: 2),
                       Text(
-                        'Đổi mật khẩu',
-                        style: AppTextStyles.h1,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Xác nhận mật khẩu hiện tại trước khi thiết lập mật khẩu mới cho tài khoản',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 28),
-
-                      AppTextField(
-                        label: 'Mật khẩu hiện tại',
-                        hintText: 'Nhập mật khẩu đang sử dụng',
-                        isRequired: true,
-                        controller: _oldPasswordController,
-                        isPassword: true,
-                        errorText: _oldPasswordError,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _newPasswordFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.lock_clock_outlined,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        onChanged: (_) {
-                          if (_oldPasswordError != null) {
-                            setState(() => _oldPasswordError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      AppTextField(
-                        label: 'Mật khẩu mới',
-                        hintText: 'Tối thiểu 6 ký tự',
-                        isRequired: true,
-                        controller: _newPasswordController,
-                        focusNode: _newPasswordFocus,
-                        isPassword: true,
-                        errorText: _newPasswordError,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) =>
-                            _confirmPasswordFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.lock_outline_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        onChanged: (_) {
-                          if (_newPasswordError != null) {
-                            setState(() => _newPasswordError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      AppTextField(
-                        label: 'Xác nhận mật khẩu mới',
-                        hintText: 'Nhập lại mật khẩu mới',
-                        isRequired: true,
-                        controller: _confirmPasswordController,
-                        focusNode: _confirmPasswordFocus,
-                        isPassword: true,
-                        errorText: _confirmPasswordError,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _handleSubmit(),
-                        prefixIcon: const Icon(
-                          Icons.lock_reset_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        onChanged: (_) {
-                          if (_confirmPasswordError != null) {
-                            setState(() => _confirmPasswordError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 28),
-
-                      AppButton(
-                        label: 'Cập nhật mật khẩu',
-                        isLoading: _isLoading,
-                        size: AppButtonSize.large,
-                        icon: Icons.check_circle_rounded,
-                        onPressed: _handleSubmit,
+                        'Xác nhận mật khẩu hiện tại trước khi đặt mật khẩu mới.',
+                        style: AppTextStyles.bodySmall,
                       ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ),
+            const SizedBox(height: 22),
+
+            AppTextField(
+              label: 'Mật khẩu hiện tại',
+              hintText: 'Nhập mật khẩu đang sử dụng',
+              isRequired: true,
+              controller: _oldPasswordController,
+              isPassword: true,
+              errorText: _oldPasswordError,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _newPasswordFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.lock_clock_outlined),
+              onChanged: (_) {
+                setState(() {
+                  if (_oldPasswordError != null) _oldPasswordError = null;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+
+            AppTextField(
+              label: 'Mật khẩu mới',
+              hintText: 'Tối thiểu 6 ký tự',
+              isRequired: true,
+              controller: _newPasswordController,
+              focusNode: _newPasswordFocus,
+              isPassword: true,
+              errorText: _newPasswordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _confirmPasswordFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              onChanged: (_) {
+                setState(() {
+                  if (_newPasswordError != null) _newPasswordError = null;
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+
+            PasswordStrengthMeter(
+              password: newPassword,
+              requirements: [
+                PasswordRequirement(
+                  label: 'Tối thiểu 6 ký tự',
+                  met: newPassword.length >= 6,
+                ),
+                PasswordRequirement(
+                  label: 'Khác mật khẩu hiện tại',
+                  met: newPassword.isNotEmpty && newPassword != oldPassword,
+                ),
+                PasswordRequirement(
+                  label: 'Khớp mật khẩu xác nhận',
+                  met: newPassword.isNotEmpty &&
+                      confirmPassword == newPassword,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            AppTextField(
+              label: 'Xác nhận mật khẩu mới',
+              hintText: 'Nhập lại mật khẩu mới',
+              isRequired: true,
+              controller: _confirmPasswordController,
+              focusNode: _confirmPasswordFocus,
+              isPassword: true,
+              errorText: _confirmPasswordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _handleSubmit(),
+              prefixIcon: const Icon(Icons.lock_reset_rounded),
+              onChanged: (_) {
+                setState(() {
+                  if (_confirmPasswordError != null) {
+                    _confirmPasswordError = null;
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 24),
+
+            AppButton(
+              label: 'Cập nhật mật khẩu',
+              icon: Icons.verified_user_outlined,
+              isLoading: _isLoading,
+              size: AppButtonSize.large,
+              onPressed: _handleSubmit,
+            ),
+          ],
         ),
       ),
     );
