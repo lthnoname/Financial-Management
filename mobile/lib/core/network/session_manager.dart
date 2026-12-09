@@ -317,6 +317,7 @@ class SessionManager extends ChangeNotifier {
   void updateLocalWalletSettings({
     String? currency,
     String? timezone,
+    double? openingBalance,
   }) {
     if (currency != null && currency.trim().isNotEmpty) {
       _currency = currency.trim().toUpperCase();
@@ -324,6 +325,7 @@ class SessionManager extends ChangeNotifier {
     if (timezone != null && timezone.trim().isNotEmpty) {
       _timezone = timezone.trim();
     }
+    if (openingBalance != null) _openingBalance = openingBalance;
     notifyListeners();
   }
 

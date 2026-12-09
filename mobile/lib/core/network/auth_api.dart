@@ -42,15 +42,17 @@ class AuthApi {
         200,
       );
 
-  /// Updates wallet settings (FR-26) via `PATCH /api/v1/me`.
+  /// Updates wallet settings (FR-26, FR-27) via `PATCH /api/v1/me`.
   Future<Map<String, dynamic>> updateWalletSettings(
     String accessToken, {
     String? currency,
     String? timezone,
+    double? openingBalance,
   }) {
     final payload = <String, dynamic>{
       'currency': ?currency,
       'timezone': ?timezone,
+      'openingBalance': ?openingBalance,
     };
     return patchMe(accessToken, payload);
   }

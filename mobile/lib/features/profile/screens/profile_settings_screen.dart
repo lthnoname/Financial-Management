@@ -22,11 +22,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   late final TextEditingController _fullNameController;
   late final TextEditingController _identifierController;
   late final TextEditingController _emailController;
+  late final TextEditingController _openingBalanceController;
   late int _selectedAvatarIndex;
   late String _selectedCurrency;
   late String _selectedTimezone;
 
   String? _fullNameError;
+  String? _openingBalanceError;
+  bool _openingBalanceTouched = false;
   bool _isInitialLoading = false;
   String? _initialLoadError;
   bool _isSavingProfile = false;
@@ -39,6 +42,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     _fullNameController = TextEditingController(text: _session.fullName);
     _identifierController = TextEditingController(text: _session.identifier);
     _emailController = TextEditingController(text: _session.email ?? '');
+    _openingBalanceController = TextEditingController(
+      text: _session.openingBalance.toStringAsFixed(2),
+    );
     _selectedAvatarIndex = _session.avatarIndex;
     _selectedCurrency = _session.currency;
     _selectedTimezone = _session.timezone;
@@ -53,6 +59,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     _fullNameController.dispose();
     _identifierController.dispose();
     _emailController.dispose();
+    _openingBalanceController.dispose();
     _httpClient.close();
     super.dispose();
   }
@@ -77,6 +84,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         _selectedAvatarIndex = _session.avatarIndex;
         _selectedCurrency = _session.currency;
         _selectedTimezone = _session.timezone;
+        _openingBalanceController.text =
+            _session.openingBalance.toStringAsFixed(2);
+        _openingBalanceTouched = false;
         _isInitialLoading = false;
       });
     } on AuthApiException catch (error) {
@@ -260,20 +270,62 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     if (_isSavingSettings) return;
     FocusScope.of(context).unfocus();
 
+    final amountText = _openingBalanceController.text.trim();
+    final normalizedAmount = amountText.replaceAll(',', '.');
+    final openingBalance = amountText.isEmpty && !_openingBalanceTouched
+        ? _session.openingBalance
+        : double.tryParse(normalizedAmount);
+    final hasValidFormat =
+        RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(amountText);
+    const maxOpeningBalance = 9999999999999.99;
+
+    setState(() {
+      if (amountText.isEmpty) {
+        _openingBalanceError = _openingBalanceTouched
+            ? 'Vui lòng nhập số dư đầu kỳ'
+            : null;
+      } else if (!hasValidFormat || openingBalance == null) {
+        _openingBalanceError = 'Nhập số tiền hợp lệ, tối đa 2 chữ số thập phân';
+      } else if (openingBalance > maxOpeningBalance) {
+        _openingBalanceError = 'Số tiền vượt quá giới hạn cho phép';
+      } else {
+        _openingBalanceError = null;
+      }
+    });
+    if (_openingBalanceError != null || openingBalance == null) return;
+
+    final balanceChanged = openingBalance.toStringAsFixed(2) !=
+        _session.openingBalance.toStringAsFixed(2);
+    if (balanceChanged) {
+      final confirmed = await AppDialog.showConfirm(
+        context,
+        title: 'Cập nhật số dư đầu kỳ?',
+        message:
+            'Thay đổi số dư đầu kỳ sẽ làm thay đổi số dư hiện tại được tính và các báo cáo. Bạn có muốn tiếp tục không?',
+        confirmText: 'Tiếp tục',
+        cancelText: 'Hủy',
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     setState(() => _isSavingSettings = true);
 
     final token = _session.accessToken;
     if (token != null && token.isNotEmpty) {
       try {
-        // FR-26: PATCH /api/v1/me with currency & timezone
+        // FR-26/FR-27: PATCH /api/v1/me with wallet settings.
         final updated = await _authApi.updateWalletSettings(
           token,
           currency: _selectedCurrency,
           timezone: _selectedTimezone,
+          openingBalance: openingBalance,
         );
         if (!mounted) return;
         _session.updateFromProfileJson(updated);
-        _showSnack('Đã lưu thiết lập tiền tệ và múi giờ!', isSuccess: true);
+        _openingBalanceController.text =
+            _session.openingBalance.toStringAsFixed(2);
+        _openingBalanceTouched = false;
+        _showSnack('Đã lưu thiết lập ví!', isSuccess: true);
       } on AuthApiException catch (error) {
         if (!mounted) return;
         _showSnack(error.message);
@@ -289,9 +341,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     _session.updateLocalWalletSettings(
       currency: _selectedCurrency,
       timezone: _selectedTimezone,
+      openingBalance: openingBalance,
     );
+    _openingBalanceController.text =
+        _session.openingBalance.toStringAsFixed(2);
+    _openingBalanceTouched = false;
     setState(() => _isSavingSettings = false);
-    _showSnack('Đã lưu thiết lập tiền tệ và múi giờ!', isSuccess: true);
+    _showSnack('Đã lưu thiết lập ví!', isSuccess: true);
   }
 
   Future<void> _handleLogout() async {
@@ -634,7 +690,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Card 2: Thiết lập tiền tệ & múi giờ (FR-26)
+              // Card 2: Thiết lập ví (FR-26, FR-27)
               _buildCard(
                 isWide: isWide,
                 child: Column(
@@ -642,9 +698,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   children: [
                     _buildSectionHeader(
                       icon: Icons.public_rounded,
-                      title: 'Thiết lập tiền tệ & múi giờ',
+                      title: 'Thiết lập ví',
                       subtitle:
-                          'Áp dụng nhất quán trên Dashboard và báo cáo',
+                          'Tiền tệ, múi giờ và số dư đầu kỳ cho Dashboard và báo cáo',
                     ),
                     const SizedBox(height: 20),
 
@@ -712,6 +768,57 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    Text(
+                      'Số dư đầu kỳ',
+                      style: AppTextStyles.label.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      key: const ValueKey('openingBalanceField'),
+                      controller: _openingBalanceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(
+                          Icons.account_balance_wallet_outlined,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        suffixText: _selectedCurrency,
+                        helperText: 'Tối đa 2 chữ số thập phân',
+                        errorText: _openingBalanceError,
+                      ),
+                      onChanged: (_) {
+                        setState(() {
+                          _openingBalanceTouched = true;
+                          _openingBalanceError = null;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (context) {
+                        final entered = double.tryParse(
+                          _openingBalanceController.text
+                              .trim()
+                              .replaceAll(',', '.'),
+                        );
+                        return Text(
+                          entered == null
+                              ? 'Số dư hiện tại và báo cáo sẽ được tính từ số tiền này.'
+                              : 'Hiển thị: ${_session.formatMoney(entered, currencyCode: _selectedCurrency)}',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 18),
 
