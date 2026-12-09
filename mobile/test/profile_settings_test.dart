@@ -216,10 +216,13 @@ void main() {
       tester.widget<TextFormField>(openingBalanceField).controller!.text,
       '0.00',
     );
-    expect(
-      tester.widget<TextFormField>(openingBalanceField).decoration.hintText,
-      isNull,
+    final openingBalanceInputDecorator = tester.widget<InputDecorator>(
+      find.descendant(
+        of: openingBalanceField,
+        matching: find.byType(InputDecorator),
+      ),
     );
+    expect(openingBalanceInputDecorator.decoration.hintText, isNull);
 
     final currencyDropdown = find.byType(DropdownButtonFormField<String>).first;
     await tester.ensureVisible(currencyDropdown);
