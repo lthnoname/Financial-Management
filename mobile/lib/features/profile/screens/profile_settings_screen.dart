@@ -956,10 +956,18 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       150000,
       currencyCode: _selectedCurrency,
     );
+    final enteredOpeningBalance = double.tryParse(
+      _openingBalanceController.text.trim().replaceAll(',', '.'),
+    );
+    final hasOpeningBalanceChanges =
+        _openingBalanceTouched &&
+        (enteredOpeningBalance == null ||
+            enteredOpeningBalance.toStringAsFixed(2) !=
+                _session.openingBalance.toStringAsFixed(2));
     final isDefaultWallet = _selectedCurrency == SessionManager.defaultCurrency &&
         _selectedTimezone == SessionManager.defaultTimezone;
     final hasWalletChanges = _selectedCurrency != _session.currency ||
-        _selectedTimezone != _session.timezone;
+        _selectedTimezone != _session.timezone || hasOpeningBalanceChanges;
     final displayName = _fullNameController.text.trim().isEmpty
         ? _session.fullName
         : _fullNameController.text.trim();
@@ -1250,6 +1258,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     InkWell(
+                      key: const Key('currency_setting_row'),
                       onTap: _pickCurrencySheet,
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
@@ -1385,6 +1394,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     ),
                     const SizedBox(height: 8),
                     InkWell(
+                      key: const Key('timezone_setting_row'),
                       onTap: _pickTimezoneSheet,
                       borderRadius: BorderRadius.circular(16),
                       child: Container(

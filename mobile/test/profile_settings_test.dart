@@ -111,7 +111,7 @@ void main() {
           await tester.tap(find.text('Asia/Tokyo').last);
           await tester.pumpAndSettle();
 
-          expect(find.text('Chưa lưu'), findsOneWidget);
+          expect(find.text('Lưu thiết lập'), findsOneWidget);
 
           final openingBalanceField =
               find.byKey(const ValueKey('openingBalanceField'));
@@ -217,7 +217,6 @@ void main() {
         find.byKey(const ValueKey('openingBalanceField'));
     expect(openingBalanceField, findsOneWidget);
     expect(find.text('Số dư đầu kỳ'), findsOneWidget);
-    expect(find.text('VND'), findsOneWidget);
     expect(
       tester.widget<TextFormField>(openingBalanceField).controller!.text,
       '0.00',
@@ -229,12 +228,13 @@ void main() {
       ),
     );
     expect(openingBalanceInputDecorator.decoration.hintText, isNull);
+    expect(openingBalanceInputDecorator.decoration.suffixText, 'VND');
 
-    final currencyDropdown = find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(currencyDropdown);
-    await tester.tap(currencyDropdown);
+    final currencyRow = find.byKey(const Key('currency_setting_row'));
+    await tester.ensureVisible(currencyRow);
+    await tester.tap(currencyRow);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('USD — Đô la Mỹ').last);
+    await tester.tap(find.text('Đô la Mỹ').last);
     await tester.pumpAndSettle();
 
     await tester.enterText(openingBalanceField, '1234.50');
@@ -287,10 +287,10 @@ void main() {
       '500.25',
     );
 
-    final saveSettingsBtn = find.text('Lưu thiết lập');
-    await tester.ensureVisible(saveSettingsBtn);
-    await tester.tap(saveSettingsBtn);
-    await tester.pumpAndSettle();
+    final saveSettingsBtn =
+        find.widgetWithText(ElevatedButton, 'Đã lưu thiết lập');
+    expect(saveSettingsBtn, findsOneWidget);
+    expect(tester.widget<ElevatedButton>(saveSettingsBtn).onPressed, isNull);
 
     expect(find.text('Vui lòng nhập số dư đầu kỳ'), findsNothing);
     expect(find.text('Cập nhật số dư đầu kỳ?'), findsNothing);
@@ -308,6 +308,7 @@ void main() {
     final openingBalanceField =
         find.byKey(const ValueKey('openingBalanceField'));
     await tester.enterText(openingBalanceField, '1250.50');
+    await tester.pumpAndSettle();
     final saveSettingsBtn = find.text('Lưu thiết lập');
     await tester.ensureVisible(saveSettingsBtn);
     await tester.tap(saveSettingsBtn);
