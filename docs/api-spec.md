@@ -285,6 +285,7 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
 ### 4.5. Phân hệ Ngân sách — Budget (`FR-15` -> `FR-18`)
 
 - **`GET /api/v1/budgets`** & **`POST /api/v1/budgets`** (Auth: Bearer):
+  - GET có thể lọc `?month=YYYY-MM`; không truyền tháng trả toàn bộ ngân sách của tài khoản. Response là mảng ngân sách có tiến độ.
   - **Request `POST`**:
     ```json
     {
@@ -309,6 +310,9 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
     ```
   - **Mã lỗi**: `400` (`limitAmount <= 0`), `409` (đã tồn tại ngân sách cho danh mục này trong cùng tháng).
 - **`PATCH /api/v1/budgets/{id}`** & **`DELETE /api/v1/budgets/{id}`** (Auth: Bearer | `FR-16`): Cập nhật `limitAmount` hoặc xóa ngân sách. Mã lỗi: `403`, `404`.
+  - PATCH: `{"limitAmount":3500000}`, trả ngân sách với tiến độ mới. DELETE trả `204`, không xóa giao dịch.
+  - **`GET /api/v1/budgets/{id}`**: chi tiết ngân sách và tiến độ (`200`); `403` nếu thuộc tài khoản khác, `404` nếu không tồn tại.
+  - `warningStatus`: `NORMAL` (<80%), `NEAR_LIMIT` (80% đến <100%), `EXCEEDED` (>=100%). Tổng chi chỉ tính giao dịch chưa xóa mềm của cùng tài khoản/danh mục/tháng. Hướng dẫn tích hợp: [Sprint 4 TV4](sprint-4-an.md).
 
 ---
 
