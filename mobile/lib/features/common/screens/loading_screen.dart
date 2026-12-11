@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_loading_indicator.dart';
+import '../../auth/widgets/auth_ui_components.dart';
 
 class LoadingScreen extends StatelessWidget {
   const LoadingScreen({
@@ -26,29 +27,34 @@ class LoadingScreen extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
+                constraints: const BoxConstraints(maxWidth: 380),
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: isWide ? 48 : 36,
+                    horizontal: 28,
+                    vertical: isWide ? 40 : 32,
                   ),
-                  decoration: isWide
-                      ? BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        )
-                      : null,
-                  child: AppLoadingIndicator(
-                    message: message,
-                    size: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.textPrimary.withValues(alpha: 0.05),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PocketBudgetBrandHeader(subtitle: null),
+                      const SizedBox(height: 28),
+                      AppLoadingIndicator(
+                        message: message,
+                        size: 44,
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -116,90 +116,105 @@ class AppDialog extends StatelessWidget {
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: AppColors.border),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Icon container
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: meta.bgColor,
-                shape: BoxShape.circle,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Two-ring icon badge
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: meta.bgColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: meta.iconColor.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Icon(
+                      meta.icon,
+                      color: meta.iconColor,
+                      size: 24,
+                    ),
+                  ),
+                ),
               ),
-              child: Icon(
-                meta.icon,
-                color: meta.iconColor,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Title
-            Text(
-              title,
-              style: AppTextStyles.h3,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-
-            // Message
-            Text(
-              message,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-
-            if (customContent != null) ...[
               const SizedBox(height: 16),
-              customContent!,
-            ],
 
-            const SizedBox(height: 24),
-
-            // Action Buttons
-            if (cancelText != null)
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: cancelText!,
-                      variant: AppButtonVariant.outlined,
-                      size: AppButtonSize.medium,
-                      isFullWidth: true,
-                      onPressed: onCancel ?? () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppButton(
-                      label: confirmText,
-                      variant: isDestructive
-                          ? AppButtonVariant.danger
-                          : AppButtonVariant.primary,
-                      size: AppButtonSize.medium,
-                      isFullWidth: true,
-                      onPressed: onConfirm ?? () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
-              )
-            else
-              AppButton(
-                label: confirmText,
-                variant: AppButtonVariant.primary,
-                size: AppButtonSize.medium,
-                isFullWidth: true,
-                onPressed: onConfirm ?? () => Navigator.of(context).pop(),
+              Text(
+                title,
+                style: AppTextStyles.h3,
+                textAlign: TextAlign.center,
               ),
-          ],
+              const SizedBox(height: 8),
+
+              Text(
+                message,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+
+              if (customContent != null) ...[
+                const SizedBox(height: 16),
+                customContent!,
+              ],
+
+              const SizedBox(height: 24),
+
+              if (cancelText != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: cancelText!,
+                        variant: AppButtonVariant.outlined,
+                        size: AppButtonSize.medium,
+                        isFullWidth: true,
+                        onPressed: onCancel ?? () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppButton(
+                        label: confirmText,
+                        variant: isDestructive
+                            ? AppButtonVariant.danger
+                            : AppButtonVariant.primary,
+                        size: AppButtonSize.medium,
+                        isFullWidth: true,
+                        onPressed:
+                            onConfirm ?? () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                AppButton(
+                  label: confirmText,
+                  variant: AppButtonVariant.primary,
+                  size: AppButtonSize.medium,
+                  isFullWidth: true,
+                  onPressed: onConfirm ?? () => Navigator.of(context).pop(),
+                ),
+            ],
+          ),
         ),
       ),
     );

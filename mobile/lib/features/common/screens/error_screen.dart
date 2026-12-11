@@ -23,6 +23,8 @@ class ErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width >= 600;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -32,35 +34,52 @@ class ErrorScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Tái sử dụng AppErrorView từ shared widgets
-                AppErrorView(
-                  title: title,
-                  message: message,
-                  retryText: retryText,
-                  onRetry: onRetry,
-                ),
-                if (showBackToLogin) ...[
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: AppButton(
-                      label: 'Quay về Đăng nhập',
-                      variant: AppButtonVariant.outlined,
-                      icon: Icons.arrow_back_rounded,
-                      onPressed: () {
-                        Navigator.of(context).pushNamedAndRemoveUntil(
-                          AppRoutes.login,
-                          (route) => false,
-                        );
-                      },
+            padding: EdgeInsets.symmetric(
+              horizontal: isWide ? 32 : 18,
+              vertical: 20,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Container(
+                padding: EdgeInsets.all(isWide ? 28 : 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.textPrimary.withValues(alpha: 0.05),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
-                ],
-              ],
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppErrorView(
+                      title: title,
+                      message: message,
+                      retryText: retryText,
+                      onRetry: onRetry,
+                    ),
+                    if (showBackToLogin) ...[
+                      const SizedBox(height: 8),
+                      AppButton(
+                        label: 'Quay về Đăng nhập',
+                        variant: AppButtonVariant.outlined,
+                        icon: Icons.arrow_back_rounded,
+                        onPressed: () {
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                            AppRoutes.login,
+                            (route) => false,
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

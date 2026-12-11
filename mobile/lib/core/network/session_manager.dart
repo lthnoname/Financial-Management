@@ -26,10 +26,26 @@ class TimezoneOption {
   const TimezoneOption({
     required this.id,
     required this.label,
+    this.region = '',
+    this.utcOffset = 'UTC',
+    this.offsetMinutes = 0,
   });
 
   final String id;
   final String label;
+  final String region;
+  final String utcOffset;
+  final int offsetMinutes;
+
+  String get displayRegion => region.isNotEmpty ? region : id;
+
+  String formattedCurrentTime([DateTime? nowUtc]) {
+    final target = (nowUtc ?? DateTime.now().toUtc())
+        .add(Duration(minutes: offsetMinutes));
+    final hour = target.hour.toString().padLeft(2, '0');
+    final minute = target.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
 }
 
 class AvatarPreset {
@@ -113,22 +129,37 @@ class SessionManager extends ChangeNotifier {
     TimezoneOption(
       id: 'Asia/Ho_Chi_Minh',
       label: 'Asia/Ho_Chi_Minh (Việt Nam, UTC+7)',
+      region: 'Việt Nam (TP.HCM)',
+      utcOffset: 'UTC+7',
+      offsetMinutes: 420,
     ),
     TimezoneOption(
       id: 'Asia/Bangkok',
       label: 'Asia/Bangkok (Thái Lan, UTC+7)',
+      region: 'Thái Lan (Bangkok)',
+      utcOffset: 'UTC+7',
+      offsetMinutes: 420,
     ),
     TimezoneOption(
       id: 'Asia/Singapore',
       label: 'Asia/Singapore (Singapore, UTC+8)',
+      region: 'Singapore',
+      utcOffset: 'UTC+8',
+      offsetMinutes: 480,
     ),
     TimezoneOption(
       id: 'Asia/Tokyo',
       label: 'Asia/Tokyo (Nhật Bản, UTC+9)',
+      region: 'Nhật Bản (Tokyo)',
+      utcOffset: 'UTC+9',
+      offsetMinutes: 540,
     ),
     TimezoneOption(
       id: 'UTC',
       label: 'UTC (Giờ phối hợp quốc tế, UTC+0)',
+      region: 'Giờ phối hợp quốc tế',
+      utcOffset: 'UTC+0',
+      offsetMinutes: 0,
     ),
   ];
 
@@ -218,6 +249,20 @@ class SessionManager extends ChangeNotifier {
         symbolOnRight: true,
         thousandsSeparator: ',',
         decimalSeparator: '.',
+      ),
+    );
+  }
+
+  static TimezoneOption timezoneOptionFor(String id) {
+    final trimmed = id.trim();
+    return supportedTimezones.firstWhere(
+      (tz) => tz.id == trimmed,
+      orElse: () => TimezoneOption(
+        id: trimmed.isEmpty ? defaultTimezone : trimmed,
+        label: trimmed.isEmpty ? defaultTimezone : trimmed,
+        region: trimmed.isEmpty ? defaultTimezone : trimmed,
+        utcOffset: 'UTC',
+        offsetMinutes: 0,
       ),
     );
   }

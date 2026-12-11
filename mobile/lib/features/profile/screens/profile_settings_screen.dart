@@ -115,7 +115,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             children: [
               Text(
                 'Chọn ảnh đại diện',
-                style: AppTextStyles.h3,
+                style: AppTextStyles.h2,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
@@ -135,48 +135,75 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     final preset = SessionManager.avatarPresets[index];
                     final selected = index == _selectedAvatarIndex;
                     return InkWell(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                       onTap: () => Navigator.of(ctx).pop(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: preset.backgroundColor,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.border,
-                            width: selected ? 2.5 : 1,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: 66,
+                            height: 66,
+                            decoration: BoxDecoration(
+                              color: preset.backgroundColor,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.border,
+                                width: selected ? 2.5 : 1,
+                              ),
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.18),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Center(
+                              child: preset.icon != null
+                                  ? Icon(
+                                      preset.icon,
+                                      color: preset.foregroundColor,
+                                      size: 28,
+                                    )
+                                  : Text(
+                                      initials,
+                                      style: TextStyle(
+                                        color: preset.foregroundColor,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 22,
+                                      ),
+                                    ),
+                            ),
                           ),
-                          boxShadow: selected
-                              ? [
-                                  BoxShadow(
-                                    color: AppColors.primary
-                                        .withValues(alpha: 0.16),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Center(
-                          child: preset.icon != null
-                              ? Icon(
-                                  preset.icon,
-                                  color: preset.foregroundColor,
-                                  size: 28,
-                                )
-                              : Text(
-                                  initials,
-                                  style: TextStyle(
-                                    color: preset.foregroundColor,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 22,
+                          if (selected)
+                            Positioned(
+                              right: -4,
+                              top: -4,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.surface,
+                                    width: 2,
                                   ),
                                 ),
-                        ),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  color: AppColors.textOnPrimary,
+                                  size: 13,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     );
                   },
@@ -190,6 +217,464 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
     if (picked != null && mounted) {
       setState(() => _selectedAvatarIndex = picked);
+    }
+  }
+
+  Future<void> _pickCurrencySheet() async {
+    final items = _currencyItems;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (ctx) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final normalized = query.trim().toLowerCase();
+            final filtered = normalized.isEmpty
+                ? items
+                : items.where((c) {
+                    return c.code.toLowerCase().contains(normalized) ||
+                        c.name.toLowerCase().contains(normalized) ||
+                        c.symbol.toLowerCase().contains(normalized);
+                  }).toList();
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                20 + MediaQuery.viewInsetsOf(ctx).bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Chọn đơn vị tiền tệ',
+                      style: AppTextStyles.h2,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Áp dụng định dạng số tiền trên toàn bộ ví và báo cáo',
+                      style: AppTextStyles.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      onChanged: (value) => setSheetState(() => query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Tìm theo mã (USD, VND) hoặc tên...',
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        suffixIcon: query.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Xóa tìm kiếm',
+                                onPressed: () =>
+                                    setSheetState(() => query = ''),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: filtered.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Text(
+                                'Không tìm thấy đơn vị tiền tệ phù hợp',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (ctx, index) {
+                                final c = filtered[index];
+                                final selected = c.code == _selectedCurrency;
+                                final sample = _session.formatMoney(
+                                  1250000,
+                                  currencyCode: c.code,
+                                );
+                                return Material(
+                                  color: selected
+                                      ? AppColors.primaryContainer
+                                      : AppColors.inputFill,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () => Navigator.of(ctx).pop(c.code),
+                                    child: Container(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 62),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.primary
+                                              : AppColors.border,
+                                          width: selected ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 42,
+                                            height: 42,
+                                            decoration: BoxDecoration(
+                                              color: selected
+                                                  ? AppColors.primary
+                                                  : AppColors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: selected
+                                                  ? null
+                                                  : Border.all(
+                                                      color: AppColors.border,
+                                                    ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              c.symbol,
+                                              style: AppTextStyles.titleLarge
+                                                  .copyWith(
+                                                color: selected
+                                                    ? AppColors.textOnPrimary
+                                                    : AppColors.primary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  c.code,
+                                                  style: AppTextStyles
+                                                      .titleMedium
+                                                      .copyWith(
+                                                    color: AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  c.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      AppTextStyles.bodySmall,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                sample,
+                                                style: AppTextStyles.bodySmall
+                                                    .copyWith(
+                                                  color: AppColors.textPrimary,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (selected) ...[
+                                            const SizedBox(width: 10),
+                                            const Icon(
+                                              Icons.check_circle_rounded,
+                                              color: AppColors.primary,
+                                              size: 20,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() => _selectedCurrency = picked);
+    }
+  }
+
+  Future<void> _pickTimezoneSheet() async {
+    final items = _timezoneItems;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (ctx) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final normalized = query.trim().toLowerCase();
+            final filtered = normalized.isEmpty
+                ? items
+                : items.where((tz) {
+                    return tz.id.toLowerCase().contains(normalized) ||
+                        tz.displayRegion.toLowerCase().contains(normalized) ||
+                        tz.label.toLowerCase().contains(normalized) ||
+                        tz.utcOffset.toLowerCase().contains(normalized);
+                  }).toList();
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                4,
+                20,
+                20 + MediaQuery.viewInsetsOf(ctx).bottom,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Chọn múi giờ hiển thị',
+                      style: AppTextStyles.h2,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Đồng bộ ngày giao dịch và thống kê theo khu vực của bạn',
+                      style: AppTextStyles.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      onChanged: (value) => setSheetState(() => query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Tìm theo thành phố, múi giờ (UTC+7, Tokyo)...',
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        suffixIcon: query.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Xóa tìm kiếm',
+                                onPressed: () =>
+                                    setSheetState(() => query = ''),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: filtered.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 28),
+                              child: Text(
+                                'Không tìm thấy múi giờ phù hợp',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (ctx, index) {
+                                final tz = filtered[index];
+                                final selected = tz.id == _selectedTimezone;
+                                final currentTime = tz.formattedCurrentTime();
+                                return Material(
+                                  color: selected
+                                      ? AppColors.primaryContainer
+                                      : AppColors.inputFill,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () => Navigator.of(ctx).pop(tz.id),
+                                    child: Container(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 64),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.primary
+                                              : AppColors.border,
+                                          width: selected ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: selected
+                                                  ? AppColors.primary
+                                                  : AppColors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: selected
+                                                  ? null
+                                                  : Border.all(
+                                                      color: AppColors.border,
+                                                    ),
+                                            ),
+                                            child: Icon(
+                                              Icons.schedule_rounded,
+                                              size: 20,
+                                              color: selected
+                                                  ? AppColors.textOnPrimary
+                                                  : AppColors.secondary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  tz.displayRegion,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTextStyles
+                                                      .titleMedium
+                                                      .copyWith(
+                                                    color: AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  tz.id,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      AppTextStyles.bodySmall,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                currentTime,
+                                                style: AppTextStyles.titleMedium
+                                                    .copyWith(
+                                                  color: AppColors.textPrimary,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                              Text(
+                                                tz.utcOffset,
+                                                style: AppTextStyles.caption
+                                                    .copyWith(
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (selected) ...[
+                                            const SizedBox(width: 10),
+                                            const Icon(
+                                              Icons.check_circle_rounded,
+                                              color: AppColors.primary,
+                                              size: 20,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() => _selectedTimezone = picked);
     }
   }
 
@@ -236,7 +721,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         _showSnack('Cập nhật thông tin cá nhân thành công!', isSuccess: true);
       } on AuthApiException catch (error) {
         if (!mounted) return;
-        // Fallback nếu backend hiện tại (Sprint 2) chưa hỗ trợ field fullName trong PATCH /api/v1/me
+        // Fallback nếu backend hiện tại chưa hỗ trợ field fullName trong PATCH /api/v1/me
         if (error.statusCode == 422 &&
             error.message.contains('thiết lập ví')) {
           _session.updateLocalProfile(
@@ -430,7 +915,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           title: const Text('Hồ sơ & Thiết lập'),
           centerTitle: true,
           elevation: 0,
-          scrolledUnderElevation: 1,
+          scrolledUnderElevation: 0.5,
         ),
         body: SafeArea(
           child: _buildBody(isWide),
@@ -457,93 +942,78 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
     final preset = SessionManager.avatarPresets[
         _selectedAvatarIndex.clamp(0, SessionManager.avatarPresets.length - 1)];
+    final currencyOption = SessionManager.currencyOptionFor(_selectedCurrency);
+    final tzOption = SessionManager.timezoneOptionFor(_selectedTimezone);
     final previewAmount = _session.formatMoney(
       1250000,
       currencyCode: _selectedCurrency,
     );
+    final previewIncome = _session.formatMoney(
+      5000000,
+      currencyCode: _selectedCurrency,
+    );
+    final previewExpense = _session.formatMoney(
+      150000,
+      currencyCode: _selectedCurrency,
+    );
     final isDefaultWallet = _selectedCurrency == SessionManager.defaultCurrency &&
         _selectedTimezone == SessionManager.defaultTimezone;
+    final hasWalletChanges = _selectedCurrency != _session.currency ||
+        _selectedTimezone != _session.timezone;
+    final displayName = _fullNameController.text.trim().isEmpty
+        ? _session.fullName
+        : _fullNameController.text.trim();
 
     return Center(
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(
           horizontal: isWide ? 32 : 16,
-          vertical: 20,
+          vertical: 18,
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!_session.isAuthenticated) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+              // Hero Profile Banner
+              Container(
+                padding: EdgeInsets.all(isWide ? 24 : 20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.heroStart, AppColors.heroEnd],
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.infoLight,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.info.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.heroStart.withValues(alpha: 0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        color: AppColors.info,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Chế độ Demo: Thay đổi được lưu tạm trong phiên hiện tại. Đăng nhập để đồng bộ máy chủ.',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textPrimary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-              ],
-
-              // Card 1: Thông tin cá nhân (FR-05)
-              _buildCard(
-                isWide: isWide,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSectionHeader(
-                      icon: Icons.person_outline_rounded,
-                      title: 'Thông tin cá nhân',
-                      subtitle: 'Cập nhật họ tên và ảnh đại diện của bạn',
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Avatar & Account Summary
                     Row(
                       children: [
                         InkWell(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(24),
                           onTap: _pickAvatarPreset,
                           child: Stack(
                             clipBehavior: Clip.none,
                             children: [
                               Container(
-                                width: 72,
-                                height: 72,
+                                width: 76,
+                                height: 76,
                                 decoration: BoxDecoration(
                                   color: preset.backgroundColor,
-                                  borderRadius: BorderRadius.circular(22),
+                                  borderRadius: BorderRadius.circular(24),
                                   border: Border.all(
-                                    color: preset.foregroundColor
-                                        .withValues(alpha: 0.2),
-                                    width: 1.5,
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    width: 2,
                                   ),
                                 ),
                                 child: Center(
@@ -551,7 +1021,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       ? Icon(
                                           preset.icon,
                                           color: preset.foregroundColor,
-                                          size: 32,
+                                          size: 34,
                                         )
                                       : Text(
                                           _initialsFrom(
@@ -560,7 +1030,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                           style: TextStyle(
                                             color: preset.foregroundColor,
                                             fontWeight: FontWeight.w800,
-                                            fontSize: 26,
+                                            fontSize: 28,
                                           ),
                                         ),
                                 ),
@@ -569,20 +1039,20 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 right: -4,
                                 bottom: -4,
                                 child: Container(
-                                  width: 26,
-                                  height: 26,
+                                  width: 28,
+                                  height: 28,
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary,
+                                    color: AppColors.secondary,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: AppColors.surface,
-                                      width: 2,
+                                      color: AppColors.heroStart,
+                                      width: 2.2,
                                     ),
                                   ),
                                   child: const Icon(
                                     Icons.edit_rounded,
                                     color: Colors.white,
-                                    size: 13,
+                                    size: 14,
                                   ),
                                 ),
                               ),
@@ -595,12 +1065,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _fullNameController.text.trim().isEmpty
-                                    ? _session.fullName
-                                    : _fullNameController.text.trim(),
+                                displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.titleLarge,
+                                style: AppTextStyles.h2.copyWith(
+                                  color: AppColors.textOnPrimary,
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -608,19 +1078,46 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
+                                  color: Colors.white.withValues(alpha: 0.8),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: _pickAvatarPreset,
-                                child: Text(
-                                  'Đổi biểu tượng Avatar',
-                                  style: AppTextStyles.bodySmall.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _session.isAuthenticated
+                                          ? Icons.cloud_done_outlined
+                                          : Icons.laptop_mac_rounded,
+                                      size: 14,
+                                      color: _session.isAuthenticated
+                                          ? const Color(0xFF6EE7B7)
+                                          : const Color(0xFFBAE6FD),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        _session.isAuthenticated
+                                            ? 'Đã đồng bộ máy chủ'
+                                            : 'Chế độ Demo cục bộ',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: AppColors.textOnPrimary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -628,27 +1125,75 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
+                    Material(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: _pickAvatarPreset,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.palette_outlined,
+                                color: AppColors.textOnPrimary,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Đổi biểu tượng Avatar',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.titleMedium.copyWith(
+                                    color: AppColors.textOnPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
 
+              // Section 1: Thông tin cá nhân (FR-05)
+              _buildSectionLabel(
+                title: 'Thông tin cá nhân',
+                subtitle: 'Cập nhật họ tên và xem định danh tài khoản',
+              ),
+              const SizedBox(height: 10),
+              _buildSurfaceCard(
+                isWide: isWide,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     AppTextField(
                       label: 'Họ và tên',
                       hintText: 'Nhập họ và tên của bạn',
                       isRequired: true,
                       controller: _fullNameController,
                       errorText: _fullNameError,
+                      autofillHints: const [AutofillHints.name],
                       textInputAction: TextInputAction.done,
-                      prefixIcon: const Icon(
-                        Icons.badge_outlined,
-                        color: AppColors.textSecondary,
-                        size: 20,
-                      ),
+                      prefixIcon: const Icon(Icons.badge_outlined),
                       onChanged: (_) {
                         setState(() {
                           if (_fullNameError != null) _fullNameError = null;
                         });
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
                     AppTextField(
                       label: 'Tên đăng nhập',
@@ -656,28 +1201,20 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       enabled: false,
                       readOnly: true,
                       helperText: 'Định danh tài khoản không thể thay đổi',
-                      prefixIcon: const Icon(
-                        Icons.account_circle_outlined,
-                        color: AppColors.disabledText,
-                        size: 20,
-                      ),
+                      prefixIcon: const Icon(Icons.account_circle_outlined),
                     ),
                     if (_session.email != null &&
                         _session.email!.isNotEmpty) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       AppTextField(
                         label: 'Email',
                         controller: _emailController,
                         enabled: false,
                         readOnly: true,
-                        prefixIcon: const Icon(
-                          Icons.email_outlined,
-                          color: AppColors.disabledText,
-                          size: 20,
-                        ),
+                        prefixIcon: const Icon(Icons.email_outlined),
                       ),
                     ],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
 
                     AppButton(
                       label: 'Lưu thông tin',
@@ -688,7 +1225,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
 
               // Card 2: Thiết lập ví (FR-26, FR-27)
               _buildCard(
@@ -721,55 +1258,80 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           color: AppColors.textSecondary,
                           size: 20,
                         ),
-                      ),
-                      items: _currencyItems
-                          .map(
-                            (currency) => DropdownMenuItem<String>(
-                              value: currency.code,
-                              child: Text(
-                                currency.displayLabel,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _selectedCurrency = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.visibility_outlined,
-                            size: 16,
-                            color: AppColors.textSecondary,
+                        onTap: _pickCurrencySheet,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 68),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Xem trước hiển thị: $previewAmount',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryContainer,
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  currencyOption.symbol,
+                                  style: AppTextStyles.titleLarge.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Đơn vị tiền tệ',
+                                      style: AppTextStyles.titleMedium,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      currencyOption.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceVariant,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  currencyOption.code,
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const Divider(),
 
                     Text(
                       'Số dư đầu kỳ',
@@ -840,90 +1402,231 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           size: 20,
                         ),
                       ),
-                      items: _timezoneItems
-                          .map(
-                            (tz) => DropdownMenuItem<String>(
-                              value: tz.id,
-                              child: Text(
-                                tz.label,
-                                overflow: TextOverflow.ellipsis,
+                    ),
+                    const Divider(),
+
+                    // Live Wallet & Clock Preview Card
+                    Padding(
+                      padding: EdgeInsets.all(isWide ? 20 : 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.inputFill,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Xem trước trên PocketBudget',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border:
+                                            Border.all(color: AppColors.border),
+                                      ),
+                                      child: Text(
+                                        '${tzOption.formattedCurrentTime()} • ${tzOption.utcOffset}',
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: AppColors.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  previewAmount,
+                                  style: AppTextStyles.amountLarge.copyWith(
+                                    fontSize: 22,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.incomeLight,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.arrow_downward_rounded,
+                                            size: 14,
+                                            color: AppColors.income,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '+$previewIncome',
+                                            style:
+                                                AppTextStyles.caption.copyWith(
+                                              color: AppColors.income,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.expenseLight,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.arrow_upward_rounded,
+                                            size: 14,
+                                            color: AppColors.expense,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '-$previewExpense',
+                                            style:
+                                                AppTextStyles.caption.copyWith(
+                                              color: AppColors.expense,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isDefaultWallet) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedCurrency =
+                                        SessionManager.defaultCurrency;
+                                    _selectedTimezone =
+                                        SessionManager.defaultTimezone;
+                                  });
+                                },
+                                icon: const Icon(
+                                  Icons.restart_alt_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Khôi phục mặc định (VND / UTC+7)',
+                                ),
                               ),
                             ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _selectedTimezone = value);
-                        }
-                      },
-                    ),
-
-                    if (!isDefaultWallet) ...[
-                      const SizedBox(height: 10),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _selectedCurrency =
-                                  SessionManager.defaultCurrency;
-                              _selectedTimezone =
-                                  SessionManager.defaultTimezone;
-                            });
-                          },
-                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                          label: const Text('Khôi phục mặc định (VND / UTC+7)'),
-                        ),
+                          ],
+                          const SizedBox(height: 16),
+                          AppButton(
+                            label: hasWalletChanges
+                                ? 'Lưu thiết lập'
+                                : 'Đã lưu thiết lập',
+                            icon: Icons.check_circle_outline_rounded,
+                            isLoading: _isSavingSettings,
+                            isDisabled: !hasWalletChanges,
+                            onPressed: _handleSaveWalletSettings,
+                          ),
+                        ],
                       ),
-                    ],
-                    const SizedBox(height: 22),
-
-                    AppButton(
-                      label: 'Lưu thiết lập',
-                      icon: Icons.check_circle_outline_rounded,
-                      isLoading: _isSavingSettings,
-                      onPressed: _handleSaveWalletSettings,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
 
-              // Card 3: Bảo mật & Phiên đăng nhập (FR-05, FR-03)
-              _buildCard(
-                isWide: isWide,
+              // Section 3: Bảo mật & Tài khoản (FR-05, FR-03)
+              _buildSectionLabel(
+                title: 'Bảo mật & Tài khoản',
+                subtitle: 'Quản lý mật khẩu và phiên đăng nhập',
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.textPrimary.withValues(alpha: 0.03),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildSectionHeader(
-                      icon: Icons.security_rounded,
-                      title: 'Bảo mật & Tài khoản',
-                      subtitle: 'Quản lý mật khẩu và phiên đăng nhập',
-                    ),
-                    const SizedBox(height: 16),
-
                     Material(
-                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(14),
+                      color: Colors.transparent,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
                         onTap: () {
                           Navigator.of(context)
                               .pushNamed(AppRoutes.changePassword);
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
+                            horizontal: 18,
+                            vertical: 16,
                           ),
                           child: Row(
                             children: [
                               Container(
-                                width: 42,
-                                height: 42,
+                                width: 44,
+                                height: 44,
                                 decoration: BoxDecoration(
                                   color: AppColors.primaryContainer,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
                                 child: const Icon(
                                   Icons.lock_outline_rounded,
@@ -957,19 +1660,38 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
-
-                    AppButton(
-                      label: 'Đăng xuất',
-                      variant: AppButtonVariant.outlined,
-                      icon: Icons.logout_rounded,
-                      isLoading: _isLoggingOut,
-                      onPressed: _handleLogout,
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoggingOut ? null : _handleLogout,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          backgroundColor:
+                              AppColors.errorLight.withValues(alpha: 0.45),
+                          side: const BorderSide(color: AppColors.dangerBorder),
+                          minimumSize: const Size(double.infinity, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: _isLoggingOut
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.error,
+                                ),
+                              )
+                            : const Icon(Icons.logout_rounded, size: 19),
+                        label: const Text('Đăng xuất'),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -977,7 +1699,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  Widget _buildCard({required bool isWide, required Widget child}) {
+  Widget _buildSurfaceCard({required bool isWide, required Widget child}) {
     return Container(
       padding: EdgeInsets.all(isWide ? 24 : 18),
       decoration: BoxDecoration(
@@ -986,7 +1708,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: AppColors.textPrimary.withValues(alpha: 0.03),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -996,35 +1718,48 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  Widget _buildSectionHeader({
-    required IconData icon,
+  Widget _buildSectionLabel({
     required String title,
     required String subtitle,
+    String? badgeText,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primaryContainer,
-            borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTextStyles.h3),
+                const SizedBox(height: 2),
+                Text(subtitle, style: AppTextStyles.bodySmall),
+              ],
+            ),
           ),
-          child: Icon(icon, color: AppColors.primary, size: 20),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: AppTextStyles.h3),
-              const SizedBox(height: 2),
-              Text(subtitle, style: AppTextStyles.bodySmall),
-            ],
-          ),
-        ),
-      ],
+          if (badgeText != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.warningLight,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: AppColors.warning.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                badgeText,
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

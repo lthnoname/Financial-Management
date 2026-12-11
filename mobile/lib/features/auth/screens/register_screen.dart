@@ -1,10 +1,11 @@
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-import 'package:http/http.dart' as http;
 import '../../../core/network/auth_api.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../widgets/auth_ui_components.dart';
 import 'otp_verification_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -114,290 +115,217 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
-  if (_isLoading) return;
-  FocusScope.of(context).unfocus();
-  if (!_validateForm()) return;
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
+    if (!_validateForm()) return;
 
-  final identifier = _usernameController.text.trim();
-  setState(() => _isLoading = true);
+    final identifier = _usernameController.text.trim();
+    setState(() => _isLoading = true);
 
-  try {
-    final data = await _authApi.post(
-      'register',
-      {
-        'identifier': identifier,
-        'email': _emailController.text.trim(),
-        'password': _passwordController.text,
-        'fullName': _fullNameController.text.trim(),
-      },
-      expectedStatus: 201,
-    );
-
-    if (!mounted) return;
-    if (data['verificationRequired'] == true) {
-      Navigator.of(context).pushNamed(
-        AppRoutes.verifyOtp,
-        arguments: OtpVerificationArgs(
-          username: identifier,
-          mode: OtpMode.register,
-        ),
+    try {
+      final data = await _authApi.post(
+        'register',
+        {
+          'identifier': identifier,
+          'email': _emailController.text.trim(),
+          'password': _passwordController.text,
+          'fullName': _fullNameController.text.trim(),
+        },
+        expectedStatus: 201,
       );
-    } else {
-      Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+
+      if (!mounted) return;
+      if (data['verificationRequired'] == true) {
+        Navigator.of(context).pushNamed(
+          AppRoutes.verifyOtp,
+          arguments: OtpVerificationArgs(
+            username: identifier,
+            mode: OtpMode.register,
+          ),
+        );
+      } else {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+      }
+    } on AuthApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-  } on AuthApiException catch (error) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.message)),
-    );
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
   }
-}
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 600;
+    final password = _passwordController.text;
+    final confirm = _confirmPasswordController.text;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('Đăng ký tài khoản'),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 32 : 20,
-                vertical: 16,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  decoration: isWide
-                      ? BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        )
-                      : null,
-                  padding: EdgeInsets.all(isWide ? 32 : 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Header Brand Icon
-                      Center(
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.08),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.person_add_alt_1_rounded,
-                            color: AppColors.primary,
-                            size: 38,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Tạo tài khoản mới',
-                        style: AppTextStyles.h1,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Bắt đầu làm chủ tài chính cá nhân với PocketBudget',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                          height: 1.45,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 28),
-
-                      // Họ và tên
-                      AppTextField(
-                        label: 'Họ và tên',
-                        hintText: 'Ví dụ: Nguyễn Văn An',
-                        controller: _fullNameController,
-                        errorText: _fullNameError,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _usernameFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.badge_outlined,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_fullNameError != null) {
-                            setState(() => _fullNameError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      AppTextField(
-                        label: 'Tên đăng nhập',
-                        hintText: 'Ví dụ: nguyenvanan',
-                        controller: _usernameController,
-                        focusNode: _usernameFocus,
-                        errorText: _usernameError,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _emailFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.account_circle_outlined,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_usernameError != null) {
-                            setState(() => _usernameError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      AppTextField(
-                        label: 'Email (tùy chọn)',
-                        hintText: 'Ví dụ: ban@example.com',
-                        controller: _emailController,
-                        focusNode: _emailFocus,
-                        errorText: _emailError,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) => _passwordFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.email_outlined,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_emailError != null) {
-                            setState(() => _emailError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Mật khẩu
-                      AppTextField(
-                        label: 'Mật khẩu',
-                        hintText: 'Tối thiểu 6 ký tự',
-                        controller: _passwordController,
-                        focusNode: _passwordFocus,
-                        isPassword: true,
-                        errorText: _passwordError,
-                        textInputAction: TextInputAction.next,
-                        onSubmitted: (_) =>
-                            _confirmPasswordFocus.requestFocus(),
-                        prefixIcon: const Icon(
-                          Icons.lock_outline_rounded,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_passwordError != null) {
-                            setState(() => _passwordError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Xác nhận mật khẩu
-                      AppTextField(
-                        label: 'Xác nhận mật khẩu',
-                        hintText: 'Nhập lại mật khẩu vừa nhập',
-                        controller: _confirmPasswordController,
-                        focusNode: _confirmPasswordFocus,
-                        isPassword: true,
-                        errorText: _confirmPasswordError,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _handleRegister(),
-                        prefixIcon: const Icon(
-                          Icons.lock_reset_rounded,
-                          color: AppColors.textSecondary,
-                          size: 22,
-                        ),
-                        onChanged: (_) {
-                          if (_confirmPasswordError != null) {
-                            setState(() => _confirmPasswordError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 26),
-
-                      // Register Button
-                      AppButton(
-                        label: 'Đăng ký ngay',
-                        isLoading: _isLoading,
-                        size: AppButtonSize.large,
-                        icon: Icons.check_circle_outline_rounded,
-                        onPressed: _handleRegister,
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Link back to Login
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'Đã có tài khoản? ',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => Navigator.of(context).pop(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Text(
-                                'Đăng nhập',
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return AuthPageShell(
+      appBar: AppBar(
+        title: const Text('Đăng ký tài khoản'),
+        backgroundColor: Colors.transparent,
+      ),
+      footerWidget: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Đã có tài khoản?',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Đăng nhập'),
+          ),
+        ],
+      ),
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AuthStepIndicator(
+              currentStep: 1,
+              totalSteps: 2,
+              label: 'Tạo tài khoản',
+            ),
+            const SizedBox(height: 18),
+            Text('Tạo tài khoản mới', style: AppTextStyles.h1),
+            const SizedBox(height: 6),
+            Text(
+              'Khởi tạo ví cá nhân PocketBudget chỉ trong vài bước.',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 22),
+
+            AppTextField(
+              label: 'Họ và tên',
+              hintText: 'Nhập họ và tên của bạn',
+              isRequired: true,
+              controller: _fullNameController,
+              errorText: _fullNameError,
+              autofillHints: const [AutofillHints.name],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _usernameFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.badge_outlined),
+              onChanged: (_) {
+                if (_fullNameError != null) {
+                  setState(() => _fullNameError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+
+            AppTextField(
+              label: 'Tên đăng nhập',
+              hintText: 'Tối thiểu 3 ký tự, không dấu cách',
+              isRequired: true,
+              controller: _usernameController,
+              focusNode: _usernameFocus,
+              errorText: _usernameError,
+              autofillHints: const [AutofillHints.newUsername],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _emailFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.account_circle_outlined),
+              onChanged: (_) {
+                if (_usernameError != null) {
+                  setState(() => _usernameError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+
+            AppTextField(
+              label: 'Email nhận mã OTP',
+              hintText: 'name@example.com (tùy chọn)',
+              controller: _emailController,
+              focusNode: _emailFocus,
+              errorText: _emailError,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _passwordFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.email_outlined),
+              onChanged: (_) {
+                if (_emailError != null) {
+                  setState(() => _emailError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 18),
+            const Divider(),
+            const SizedBox(height: 18),
+
+            AppTextField(
+              label: 'Mật khẩu',
+              hintText: 'Tối thiểu 6 ký tự',
+              isRequired: true,
+              controller: _passwordController,
+              focusNode: _passwordFocus,
+              isPassword: true,
+              errorText: _passwordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _confirmPasswordFocus.requestFocus(),
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              onChanged: (_) {
+                setState(() {
+                  if (_passwordError != null) _passwordError = null;
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+
+            PasswordStrengthMeter(
+              password: password,
+              requirements: [
+                PasswordRequirement(
+                  label: 'Tối thiểu 6 ký tự',
+                  met: password.length >= 6,
+                ),
+                PasswordRequirement(
+                  label: 'Xác nhận mật khẩu trùng khớp',
+                  met: password.isNotEmpty && confirm == password,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            AppTextField(
+              label: 'Xác nhận mật khẩu',
+              hintText: 'Nhập lại mật khẩu vừa tạo',
+              isRequired: true,
+              controller: _confirmPasswordController,
+              focusNode: _confirmPasswordFocus,
+              isPassword: true,
+              errorText: _confirmPasswordError,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _handleRegister(),
+              prefixIcon: const Icon(Icons.lock_reset_rounded),
+              onChanged: (_) {
+                setState(() {
+                  if (_confirmPasswordError != null) {
+                    _confirmPasswordError = null;
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 24),
+
+            AppButton(
+              label: 'Tạo tài khoản',
+              isLoading: _isLoading,
+              size: AppButtonSize.large,
+              icon: Icons.person_add_alt_1_rounded,
+              onPressed: _handleRegister,
+            ),
+          ],
         ),
       ),
     );

@@ -1,7 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/routing/routing.dart';
 import 'package:mobile/core/theme/theme.dart';
+import 'package:mobile/features/auth/screens/change_password_screen.dart';
+import 'package:mobile/features/auth/screens/login_screen.dart';
+import 'package:mobile/features/auth/screens/otp_verification_screen.dart';
+import 'package:mobile/features/auth/screens/register_screen.dart';
+import 'package:mobile/features/auth/widgets/auth_ui_components.dart';
+import 'package:mobile/features/profile/screens/profile_settings_screen.dart';
 import 'package:mobile/shared/widgets/widgets.dart';
 
 void main() {
@@ -141,6 +147,110 @@ void main() {
       final routes = AppRouter.routes;
       expect(routes.containsKey(AppRoutes.root), isTrue);
       expect(routes.containsKey(AppRoutes.login), isTrue);
+    });
+
+    testWidgets('AuthStepIndicator renders step count and label', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: AuthStepIndicator(
+              currentStep: 2,
+              totalSteps: 3,
+              label: 'Xác thực mã OTP',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Bước 2 / 3'), findsOneWidget);
+      expect(find.text('Xác thực mã OTP'), findsOneWidget);
+    });
+
+    testWidgets('PasswordStrengthMeter reflects weak, medium, and strong levels', (tester) async {
+      Widget buildMeter(String password) => MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: PasswordStrengthMeter(
+                password: password,
+                requirements: [
+                  PasswordRequirement(
+                    label: 'Tối thiểu 6 ký tự',
+                    met: password.length >= 6,
+                  ),
+                ],
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(buildMeter('123'));
+      expect(find.text('Yếu'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsOneWidget);
+
+      await tester.pumpWidget(buildMeter('123456'));
+      expect(find.text('Trung bình'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+
+      await tester.pumpWidget(buildMeter('Secret99'));
+      expect(find.text('Mạnh'), findsOneWidget);
+    });
+
+    testWidgets('OtpVerificationScreen supports pasting a 6-digit OTP', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const OtpVerificationScreen(
+            args: OtpVerificationArgs(
+              username: 'khoa_dev',
+              mode: OtpMode.register,
+            ),
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField).first, '654321');
+      await tester.pump();
+
+      const expectedDigits = ['6', '5', '4', '3', '2', '1'];
+      for (var i = 0; i < expectedDigits.length; i++) {
+        final field = tester.widget<TextField>(find.byType(TextField).at(i));
+        expect(field.controller?.text, expectedDigits[i]);
+      }
+    });
+
+    testWidgets('Auth and Profile screens render without overflow on 375x812 and 812x375', (tester) async {
+      final screens = <Widget>[
+        const LoginScreen(),
+        const RegisterScreen(),
+        const OtpVerificationScreen(
+          args: OtpVerificationArgs(username: 'khoa_dev'),
+        ),
+        const ProfileSettingsScreen(),
+        const ChangePasswordScreen(),
+      ];
+
+      for (final size in const [Size(375, 812), Size(812, 375)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+
+        for (final screen in screens) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: screen,
+            ),
+          );
+          await tester.pump();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '${screen.runtimeType} overflowed at $size',
+          );
+        }
+      }
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
   });
 }
