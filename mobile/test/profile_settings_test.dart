@@ -59,7 +59,7 @@ void main() {
   );
 
   testWidgets(
-    'updates currency and timezone via PATCH /api/v1/me and syncs Dashboard',
+    'updates wallet settings via PATCH /api/v1/me and syncs Dashboard',
     (tester) async {
       SessionManager.instance.setAuthTokens(
         accessToken: 'jwt-token',
@@ -113,9 +113,21 @@ void main() {
 
           expect(find.text('Chưa lưu'), findsOneWidget);
 
+          final openingBalanceField =
+              find.byKey(const ValueKey('openingBalanceField'));
+          await tester.ensureVisible(openingBalanceField);
+          await tester.enterText(openingBalanceField, '1250.50');
+          await tester.pump();
+          expect(find.text('Hiển thị: \$1,250.50'), findsOneWidget);
+
           final saveSettingsBtn = find.text('Lưu thiết lập');
           await tester.ensureVisible(saveSettingsBtn);
           await tester.tap(saveSettingsBtn);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Cập nhật số dư đầu kỳ?'), findsOneWidget);
+          expect(requests, isNot(contains('PATCH /api/v1/me')));
+          await tester.tap(find.text('Tiếp tục'));
           await tester.pumpAndSettle();
 
           expect(
@@ -130,9 +142,15 @@ void main() {
           expect(patchedBody, {
             'currency': 'USD',
             'timezone': 'Asia/Tokyo',
+            'openingBalance': 1250.5,
           });
           expect(SessionManager.instance.currency, 'USD');
           expect(SessionManager.instance.timezone, 'Asia/Tokyo');
+          expect(SessionManager.instance.openingBalance, 1250.5);
+          expect(
+            tester.widget<TextFormField>(openingBalanceField).controller!.text,
+            '1250.50',
+          );
 
           await tester.pageBack();
           await tester.pumpAndSettle();
@@ -166,7 +184,7 @@ void main() {
                 'fullName': 'Anh Khoa',
                 'currency': patchedBody!['currency'],
                 'timezone': patchedBody!['timezone'],
-                'openingBalance': 0,
+                'openingBalance': patchedBody!['openingBalance'],
               }),
               200,
               headers: {'content-type': 'application/json; charset=utf-8'},
@@ -188,6 +206,131 @@ void main() {
       );
     },
   );
+
+  testWidgets('shows and validates the opening balance field', (tester) async {
+    await tester.pumpWidget(
+      const FinanceApp(initialRoute: AppRoutes.profileSettings),
+    );
+    await tester.pumpAndSettle();
+
+    final openingBalanceField =
+        find.byKey(const ValueKey('openingBalanceField'));
+    expect(openingBalanceField, findsOneWidget);
+    expect(find.text('Số dư đầu kỳ'), findsOneWidget);
+    expect(find.text('VND'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(openingBalanceField).controller!.text,
+      '0.00',
+    );
+    final openingBalanceInputDecorator = tester.widget<InputDecorator>(
+      find.descendant(
+        of: openingBalanceField,
+        matching: find.byType(InputDecorator),
+      ),
+    );
+    expect(openingBalanceInputDecorator.decoration.hintText, isNull);
+
+    final currencyDropdown = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(currencyDropdown);
+    await tester.tap(currencyDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('USD — Đô la Mỹ').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(openingBalanceField, '1234.50');
+    await tester.pump();
+    expect(find.text('Hiển thị: \$1,234.50'), findsOneWidget);
+
+    final saveSettingsBtn =
+        find.widgetWithText(ElevatedButton, 'Lưu thiết lập');
+    Future<void> tapSaveSettings() async {
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveSettingsBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(saveSettingsBtn);
+      await tester.pump();
+    }
+
+    await tester.enterText(openingBalanceField, '1');
+    await tester.enterText(openingBalanceField, '');
+    await tapSaveSettings();
+    expect(find.text('Vui lòng nhập số dư đầu kỳ'), findsOneWidget);
+
+    await tester.enterText(openingBalanceField, '123.456');
+    await tapSaveSettings();
+    expect(
+      find.text('Nhập số tiền hợp lệ, tối đa 2 chữ số thập phân'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(openingBalanceField, '10000000000000');
+    await tapSaveSettings();
+    expect(find.text('Số tiền vượt quá giới hạn cho phép'), findsOneWidget);
+    expect(SessionManager.instance.openingBalance, 0);
+  });
+
+  testWidgets('prefills the current balance and keeps it when untouched', (
+    tester,
+  ) async {
+    SessionManager.instance.updateFromProfileJson({'openingBalance': 500.25});
+
+    await tester.pumpWidget(
+      const FinanceApp(initialRoute: AppRoutes.profileSettings),
+    );
+    await tester.pumpAndSettle();
+
+    final openingBalanceField =
+        find.byKey(const ValueKey('openingBalanceField'));
+    expect(
+      tester.widget<TextFormField>(openingBalanceField).controller!.text,
+      '500.25',
+    );
+
+    final saveSettingsBtn = find.text('Lưu thiết lập');
+    await tester.ensureVisible(saveSettingsBtn);
+    await tester.tap(saveSettingsBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vui lòng nhập số dư đầu kỳ'), findsNothing);
+    expect(find.text('Cập nhật số dư đầu kỳ?'), findsNothing);
+    expect(SessionManager.instance.openingBalance, 500.25);
+  });
+
+  testWidgets('asks before changing opening balance and supports cancel', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const FinanceApp(initialRoute: AppRoutes.profileSettings),
+    );
+    await tester.pumpAndSettle();
+
+    final openingBalanceField =
+        find.byKey(const ValueKey('openingBalanceField'));
+    await tester.enterText(openingBalanceField, '1250.50');
+    final saveSettingsBtn = find.text('Lưu thiết lập');
+    await tester.ensureVisible(saveSettingsBtn);
+    await tester.tap(saveSettingsBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cập nhật số dư đầu kỳ?'), findsOneWidget);
+    expect(
+      find.textContaining('sẽ làm thay đổi số dư hiện tại được tính và các báo cáo'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cập nhật số dư đầu kỳ?'), findsNothing);
+    expect(SessionManager.instance.openingBalance, 0);
+
+    await tester.ensureVisible(saveSettingsBtn);
+    await tester.tap(saveSettingsBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
+    expect(SessionManager.instance.openingBalance, 1250.5);
+    expect(find.text('Đã lưu thiết lập ví!'), findsOneWidget);
+  });
 
   testWidgets(
     'ChangePasswordScreen validates inputs and submits PATCH /api/v1/me',

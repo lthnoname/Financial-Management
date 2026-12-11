@@ -66,7 +66,7 @@ class SessionManager extends ChangeNotifier {
   static final SessionManager instance = SessionManager._();
 
   static const String defaultCurrency = 'VND';
-  static const String defaultTimezone = 'Asia/Saigon';
+  static const String defaultTimezone = 'Asia/Ho_Chi_Minh';
 
   static const List<CurrencyOption> supportedCurrencies = [
     CurrencyOption(
@@ -126,13 +126,6 @@ class SessionManager extends ChangeNotifier {
   ];
 
   static const List<TimezoneOption> supportedTimezones = [
-    TimezoneOption(
-      id: 'Asia/Saigon',
-      label: 'Asia/Saigon (Việt Nam, UTC+7)',
-      region: 'Việt Nam (Sài Gòn)',
-      utcOffset: 'UTC+7',
-      offsetMinutes: 420,
-    ),
     TimezoneOption(
       id: 'Asia/Ho_Chi_Minh',
       label: 'Asia/Ho_Chi_Minh (Việt Nam, UTC+7)',
@@ -365,6 +358,7 @@ class SessionManager extends ChangeNotifier {
   void updateLocalWalletSettings({
     String? currency,
     String? timezone,
+    double? openingBalance,
   }) {
     if (currency != null && currency.trim().isNotEmpty) {
       _currency = currency.trim().toUpperCase();
@@ -372,6 +366,7 @@ class SessionManager extends ChangeNotifier {
     if (timezone != null && timezone.trim().isNotEmpty) {
       _timezone = timezone.trim();
     }
+    if (openingBalance != null) _openingBalance = openingBalance;
     notifyListeners();
   }
 
