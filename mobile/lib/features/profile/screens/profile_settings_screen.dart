@@ -1249,17 +1249,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedCurrency,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(
-                          Icons.payments_outlined,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        onTap: _pickCurrencySheet,
-                        child: Container(
+                    InkWell(
+                      onTap: _pickCurrencySheet,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
                           constraints: const BoxConstraints(minHeight: 68),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 18,
@@ -1328,7 +1321,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               ),
                             ],
                           ),
-                        ),
                       ),
                     ),
                     const Divider(),
@@ -1392,14 +1384,75 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedTimezone,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(
-                          Icons.schedule_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
+                    InkWell(
+                      onTap: _pickTimezoneSheet,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 68),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryContainer,
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.schedule_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    tzOption.displayRegion,
+                                    style: AppTextStyles.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tzOption.id,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceVariant,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                tzOption.utcOffset,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1696,6 +1749,42 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCard({required bool isWide, required Widget child}) {
+    return _buildSurfaceCard(isWide: isWide, child: child);
+  }
+
+  Widget _buildSectionHeader({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 20),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTextStyles.h3),
+              const SizedBox(height: 2),
+              Text(subtitle, style: AppTextStyles.bodySmall),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
