@@ -30,8 +30,12 @@ public class BudgetService {
     }
 
     public BudgetResponse get(Integer userId, Integer id) {
-        requireOwner(userId, id, false);
-        return budgets.get(userId, id);
+        BudgetRepository.OwnedBudget owned = budgets.findOwnedById(userId, id)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy ngân sách."));
+        if (!owned.userId().equals(userId)) {
+            throw error(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập ngân sách này.");
+        }
+        return owned.response();
     }
 
     @Transactional
