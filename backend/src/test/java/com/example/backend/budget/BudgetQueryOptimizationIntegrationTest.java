@@ -60,11 +60,11 @@ class BudgetQueryOptimizationIntegrationTest {
 
     @Test
     void monthlyAndSingleBudgetQueriesMatchExactRulesAcrossEdgeCases() {
-        Integer foodId = createCategory(ownerId, "Ăn uống", "EXPENSE");
-        Integer moveId = createCategory(ownerId, "Di chuyển", "EXPENSE");
-        Integer emptyId = createCategory(ownerId, "Giải trí", "EXPENSE");
-        Integer incomeId = createCategory(ownerId, "Lương", "INCOME");
-        Integer otherFoodId = createCategory(otherId, "Ăn uống", "EXPENSE");
+        Integer foodId = createCategory(ownerId, "Opt Ăn uống", "EXPENSE");
+        Integer moveId = createCategory(ownerId, "Opt Di chuyển", "EXPENSE");
+        Integer emptyId = createCategory(ownerId, "Opt Giải trí", "EXPENSE");
+        Integer incomeId = createCategory(ownerId, "Opt Lương", "INCOME");
+        Integer otherFoodId = createCategory(otherId, "Opt Ăn uống khác", "EXPENSE");
 
         // Leap-year February boundaries & exclusions
         insertTransaction(ownerId, foodId, "10.15", LocalDate.of(2024, 2, 1), false);
@@ -105,7 +105,7 @@ class BudgetQueryOptimizationIntegrationTest {
 
     @Test
     void getBudgetDetailEnforcesNotFoundAndForbiddenInSingleQuery() {
-        Integer foodId = createCategory(ownerId, "Ăn uống", "EXPENSE");
+        Integer foodId = createCategory(ownerId, "Opt Ăn uống detail", "EXPENSE");
         Integer budgetId = createBudget(ownerId, foodId, YearMonth.of(2026, 11), "500000.00");
 
         BudgetResponse detail = budgetService.get(ownerId, budgetId);
