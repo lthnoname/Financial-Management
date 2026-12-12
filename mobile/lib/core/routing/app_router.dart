@@ -6,6 +6,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_verification_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
+import '../../features/categories/presentation/pages/categories_page.dart';
 import '../../features/common/screens/error_screen.dart';
 import '../../features/common/screens/loading_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
@@ -126,6 +127,15 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => TransactionsPage(
+            fullName: fullName is String ? fullName : null,
+          ),
+        );
+
+      case AppRoutes.categories:
+        final fullName = settings.arguments;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => CategoriesPage(
             fullName: fullName is String ? fullName : null,
           ),
         );

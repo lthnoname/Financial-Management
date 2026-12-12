@@ -22,4 +22,5 @@ class AppRoutes {
   static const String transactions = '/transactions';
   static const String addTransaction = '/add-transaction';
   static const String transactionDetail = '/transaction-detail';
+  static const String categories = '/categories';
 }
