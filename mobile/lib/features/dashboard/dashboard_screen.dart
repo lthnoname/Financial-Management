@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/network/category_api.dart';
 import '../../core/network/session_manager.dart';
 import '../../core/network/transaction_api.dart';
 import '../../core/routing/app_routes.dart';
+import '../categories/presentation/pages/categories_page.dart';
 import '../transactions/presentation/pages/transactions_page.dart';
 
 const ink = Color(0xFF15243B);
@@ -115,6 +117,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _contentScrollController = ScrollController();
   late final http.Client _httpClient;
   late final TransactionApi _transactionApi;
+  late final CategoryApi _categoryApi;
   int tab = 0;
 
   @override
@@ -122,6 +125,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _httpClient = http.Client();
     _transactionApi = TransactionApi(_httpClient);
+    _categoryApi = CategoryApi(_httpClient);
     final passedName = widget.fullName?.trim();
     if (passedName != null && passedName.isNotEmpty) {
       _session.updateLocalProfile(fullName: passedName, notify: false);
@@ -342,6 +346,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         onTransactionsChanged:
                                             _loadTransactions,
                                       )
+                                    : tab == 3
+                                    ? CategoriesPage(
+                                        embedded: true,
+                                        desktop: desktop,
+                                        fullName: _displayName,
+                                        api: _categoryApi,
+                                        onCategoriesChanged: _loadCategories,
+                                      )
                                     : Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
@@ -350,10 +362,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           const SizedBox(height: 26),
                                           if (tab == 0)
                                             _dashboard()
-                                          else if (tab == 2)
-                                            _budgets()
                                           else
-                                            _categories(),
+                                            _budgets(),
                                           const SizedBox(height: 24),
                                           const Row(
                                             children: [
@@ -1531,115 +1541,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     },
   );
-  Widget _categories() => _panel(
-    Column(
-      children: [
-        _section(
-          'Danh mục của bạn',
-          '${categories.length} danh mục thu chi',
-          trailing: IconButton.filledTonal(
-            tooltip: 'Thêm danh mục',
-            onPressed: _addCategory,
-            icon: const Icon(Icons.add),
-          ),
-        ),
-        const SizedBox(height: 24),
-        LayoutBuilder(
-          builder: (context, box) {
-            final columns = box.maxWidth > 750
-                ? 3
-                : box.maxWidth > 400
-                ? 2
-                : 1;
-            final width = (box.maxWidth - 14 * (columns - 1)) / columns;
-            return Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: categories
-                  .map(
-                    (c) => SizedBox(
-                      width: width,
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: canvas,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: line),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: _color(c).withValues(alpha: .12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    _icon(c),
-                                    color: _color(c),
-                                    size: 20,
-                                  ),
-                                ),
-                                const Spacer(),
-                                if (!const [
-                                  'Ăn uống',
-                                  'Di chuyển',
-                                  'Mua sắm',
-                                  'Hóa đơn',
-                                  'Lương',
-                                  'Khác',
-                                ].contains(c))
-                                  IconButton(
-                                    tooltip: 'Xóa danh mục',
-                                    onPressed: () {
-                                      if (entries.any((e) => e.category == c)) {
-                                        _snack(
-                                          'Danh mục đã có giao dịch, không thể xóa.',
-                                        );
-                                      } else {
-                                        setState(() => categories.remove(c));
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      size: 18,
-                                      color: muted,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              c,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${c == 'Lương' ? 'Thu nhập' : 'Chi tiêu'} · ${monthEntries.where((e) => e.category == c).length} giao dịch',
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
-        ),
-      ],
-    ),
-  );
 
   Future<void> _editBudget() async {
     final controller = TextEditingController(
@@ -1994,35 +1895,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           entry.note = note.text.trim();
         }
       });
-    }
-  }
-
-  Future<void> _addCategory() async {
-    final c = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Danh mục mới'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Ví dụ: Học tập'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Thêm'),
-          ),
-        ],
-      ),
-    );
-    if (result != null && result.isNotEmpty && !categories.contains(result))
-    {
-      setState(() => categories.add(result));
     }
   }
 
