@@ -319,8 +319,10 @@ Tất cả lỗi trả về từ Backend (qua `GlobalExceptionHandler`) tuân th
 ### 4.6. Phân hệ Báo cáo & Xuất dữ liệu — Report (`FR-19` -> `FR-25`)
 
 - **`GET /api/v1/reports/summary?from=2026-06-01&to=2026-11-30`** (Auth: Bearer | `FR-19` -> `FR-23`):
-  - Trả về tổng thu (`income`), tổng chi (`expense`), dòng tiền ròng (`netCashFlow`), số dư hiện tại (`openingBalance + income - expense`) và thống kê theo 6 tháng gần nhất.
+  - Trả về tổng thu (`income`), tổng chi (`expense`), dòng tiền ròng (`netCashFlow`), số dư theo kỳ (`currentBalance = openingBalance + income - expense`) và danh sách `months` theo thứ tự thời gian. Tháng trống có giá trị 0.
 - **`GET /api/v1/reports/by-category?from=2026-11-01&to=2026-11-30&type=EXPENSE`** (Auth: Bearer | `FR-22`, `FR-23`):
-  - Trả về danh sách tổng tiền và tỷ lệ phần trăm theo từng danh mục để vẽ biểu đồ.
+  - Trả về `total` và `categories` của loại `EXPENSE` (mặc định) hoặc `INCOME`. Mỗi mục có `categoryId`, `categoryName`, `amount` và `percentage` (0–100). Kỳ trống có `total = 0` và `categories = []`.
 - **`GET /api/v1/reports/export.csv`** & **`GET /api/v1/reports/export.pdf`** (Auth: Bearer | `FR-24`, `FR-25`):
   - Trả về luồng file CSV (`text/csv; charset=UTF-8`) hoặc PDF (`application/pdf`) theo bộ lọc `from`, `to`, `type`, `categoryId`.
+
+Hai mốc ngày dùng `YYYY-MM-DD` và đều được tính vào báo cáo. Khi bỏ `to`, API dùng ngày hôm nay theo múi giờ của ví. Khi bỏ `from`, API lấy ngày đầu tháng cách `to` 5 tháng. API chỉ tính giao dịch có danh mục của tài khoản đăng nhập và chưa xóa mềm.
