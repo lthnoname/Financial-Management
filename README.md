@@ -67,7 +67,8 @@ Hệ thống được xây dựng theo kiến trúc **Modular Monolith** 3 tần
 
 ```mermaid
 flowchart TB
-    subgraph Mobile["Tầng Trình diễn — Mobile App (Flutter / Dart)"]
+    subgraph Mobile["Tầng Trình diễn - Mobile App (Flutter / Dart)"]
+        direction LR
         M1["Auth & OTP UI"]
         M2["Dashboard & Profile UI"]
         M3["Transactions UI"]
@@ -75,25 +76,30 @@ flowchart TB
         M5["Core (Network, Routing, Theme)"]
     end
 
-    subgraph Backend["Tầng Dịch vụ & Nghiệp vụ — Backend (Spring Boot Modular Monolith)"]
-        B0["SecurityConfig · JwtAuthenticationFilter · GlobalExceptionHandler"]
-        B1["auth"]
-        B2["user"]
-        B3["category"]
-        B4["transaction"]
-        B5["budget"]
-        B6["report"]
-        B7["health"]
+    subgraph Backend["Tầng Dịch vụ & Nghiệp vụ - Backend (Spring Boot Modular Monolith)"]
+        direction TB
+        B0["SecurityConfig | JwtAuthenticationFilter | GlobalExceptionHandler"]
+        subgraph Modules["Các module nghiệp vụ"]
+            direction LR
+            B1["auth"]
+            B2["user"]
+            B3["category"]
+            B4["transaction"]
+            B5["budget"]
+            B6["report"]
+            B7["health"]
+        end
+        B0 --> Modules
     end
 
-    subgraph Data["Tầng Dữ liệu — PostgreSQL 16 + Flyway (V1–V9)"]
-        D1["users · pending_registrations · otp_tokens · refresh_tokens"]
-        D2["categories · transactions · budgets"]
+    subgraph Data["Tầng Dữ liệu - PostgreSQL 16 + Flyway (V1-V9)"]
+        direction LR
+        D1["users, pending_registrations, otp_tokens, refresh_tokens"]
+        D2["categories, transactions, budgets"]
     end
 
-    Mobile -- "REST API (JSON / CSV / PDF) + JWT Bearer" --> B0
-    B0 --> B1 & B2 & B3 & B4 & B5 & B6 & B7
-    B1 & B2 & B3 & B4 & B5 & B6 --> Data
+    Mobile -->|"REST API (JSON / CSV / PDF) + JWT Bearer"| Backend
+    Backend -->|"Spring Data JPA / JDBC"| Data
 ```
 
 ### Nguyên tắc tổ chức mã nguồn (NFR-10)
@@ -187,15 +193,7 @@ Financial-Management/
 │   │   └── shared/widgets/              # Bộ UI components tái sử dụng
 │   └── test/                            # Widget tests và smoke tests
 └── docs/                                # Đặc tả API, schema DB, kết quả kiểm thử và tài liệu Sprint
-    ├── image/
-    │   └── Logo-khoa-mem.png            # Logo Khoa Công nghệ Phần mềm - UIT
-    ├── api-spec.md
-    ├── database-schema.md
-    ├── git-workflow.md
-    ├── sprint-3-an.md
-    ├── sprint-4-an.md
-    ├── sprint-5-an.md
-    └── test-results/NFR-02.md
+
 ```
 
 ---
