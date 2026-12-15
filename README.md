@@ -67,39 +67,48 @@ Hệ thống được xây dựng theo kiến trúc **Modular Monolith** 3 tần
 
 ```mermaid
 flowchart TB
-    subgraph Mobile["Tầng Trình diễn - Mobile App (Flutter / Dart)"]
-        direction LR
-        M1["Auth & OTP UI"]
-        M2["Dashboard & Profile UI"]
-        M3["Transactions UI"]
-        M4["Categories UI"]
-        M5["Core (Network, Routing, Theme)"]
+    subgraph Mobile["Mobile App (Flutter / Dart)"]
+        M1["Auth & OTP"]
+        M2["Dashboard<br/>& Profile"]
+        M3["Transactions"]
+        M4["Categories"]
+        M5["Core Network<br/>& Routing"]
+        M1 --> M5
+        M2 --> M5
+        M3 --> M5
+        M4 --> M5
     end
 
-    subgraph Backend["Tầng Dịch vụ & Nghiệp vụ - Backend (Spring Boot Modular Monolith)"]
-        direction TB
-        B0["SecurityConfig | JwtAuthenticationFilter | GlobalExceptionHandler"]
-        subgraph Modules["Các module nghiệp vụ"]
-            direction LR
-            B1["auth"]
-            B2["user"]
-            B3["category"]
-            B4["transaction"]
-            B5["budget"]
-            B6["report"]
-            B7["health"]
-        end
-        B0 --> Modules
+    subgraph Backend["Backend - Spring Boot Modular Monolith"]
+        B0["Security & JWT Filter<br/>GlobalExceptionHandler"]
+        B1["auth"]
+        B2["user"]
+        B3["category"]
+        B4["transaction"]
+        B5["budget"]
+        B6["report"]
+        B7["health"]
+        B0 --> B1
+        B0 --> B2
+        B0 --> B3
+        B0 --> B4
+        B0 --> B5
+        B0 --> B6
+        B0 --> B7
     end
 
-    subgraph Data["Tầng Dữ liệu - PostgreSQL 16 + Flyway (V1-V9)"]
-        direction LR
-        D1["users, pending_registrations, otp_tokens, refresh_tokens"]
-        D2["categories, transactions, budgets"]
+    subgraph Data["PostgreSQL 16 + Flyway (V1-V9)"]
+        D1["Auth & Users<br/>users, otp_tokens,<br/>refresh_tokens,<br/>pending_registrations"]
+        D2["Finance Data<br/>categories,<br/>transactions,<br/>budgets"]
     end
 
-    Mobile -->|"REST API (JSON / CSV / PDF) + JWT Bearer"| Backend
-    Backend -->|"Spring Data JPA / JDBC"| Data
+    M5 -->|"REST API + JWT Bearer"| B0
+    B1 --> D1
+    B2 --> D1
+    B3 --> D2
+    B4 --> D2
+    B5 --> D2
+    B6 --> D2
 ```
 
 ### Nguyên tắc tổ chức mã nguồn (NFR-10)
