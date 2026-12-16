@@ -123,7 +123,64 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'không tồn tại');
     await tester.pumpAndSettle();
+    expect(find.text('Không tìm thấy giao dịch phù hợp'), findsOneWidget);
+    expect(find.text('Xóa bộ lọc'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Xóa bộ lọc'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xóa bộ lọc'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cà phê sáng'), findsOneWidget);
+    expect(find.text('Lương tháng'), findsOneWidget);
+  });
+
+  testWidgets('shows empty state with CTA when month has no transactions', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/categories') {
+        return _jsonResponse([
+          {
+            'id': 1,
+            'name': 'Ăn uống',
+            'type': 'EXPENSE',
+            'isSystem': true,
+            'isActive': true,
+          },
+        ]);
+      }
+
+      if (request.url.path == '/api/v1/transactions') {
+        return _jsonResponse({
+          'content': <Map<String, dynamic>>[],
+          'page': 0,
+          'size': 20,
+          'totalElements': 0,
+          'totalPages': 0,
+        });
+      }
+
+      return http.Response('Not Found', 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: pocketTheme(),
+        onGenerateRoute: AppRouter.onGenerateRoute,
+        home: TransactionsPage(api: TransactionApi(client)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Chưa có giao dịch'), findsOneWidget);
+    expect(find.text('Thêm giao dịch đầu tiên'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Thêm giao dịch đầu tiên'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm giao dịch đầu tiên'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddTransactionPage), findsOneWidget);
   });
 
   testWidgets('navigates to AddTransactionPage with SafeArea and creates transaction', (

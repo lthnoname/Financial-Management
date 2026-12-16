@@ -52,7 +52,7 @@ public class ReportController {
         return reports.byCategory(currentUser.requireId(principal), from, to, type);
     }
 
-    @GetMapping(value = "/export.csv", produces = CSV)
+    @GetMapping("/export.csv")
     @Operation(summary = "Tải chi tiết giao dịch dưới dạng CSV UTF-8")
     @ApiResponse(responseCode = "200", description = "File CSV",
             content = @Content(mediaType = CSV, schema = @Schema(type = "string", format = "binary")))
@@ -65,7 +65,7 @@ public class ReportController {
         return download(report.filter(), "csv", MediaType.parseMediaType(CSV), CsvReport.write(report));
     }
 
-    @GetMapping(value = "/export.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @GetMapping("/export.pdf")
     @Operation(summary = "Tải báo cáo tổng hợp và bảng giao dịch dưới dạng PDF")
     @ApiResponse(responseCode = "200", description = "File PDF", content = @Content(
             mediaType = MediaType.APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary")))

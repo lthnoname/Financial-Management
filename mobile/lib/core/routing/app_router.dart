@@ -6,6 +6,7 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_verification_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
+import '../../features/budgets/presentation/pages/budgets_page.dart';
 import '../../features/categories/presentation/pages/categories_page.dart';
 import '../../features/common/screens/error_screen.dart';
 import '../../features/common/screens/loading_screen.dart';
@@ -26,8 +27,6 @@ class AppRouter {
     AppRoutes.forgotPassword: (_) => const ForgotPasswordScreen(),
     AppRoutes.profileSettings: (_) => const ProfileSettingsScreen(),
     AppRoutes.changePassword: (_) => const ChangePasswordScreen(),
-    AppRoutes.loading: (_) => const LoadingScreen(),
-    AppRoutes.error: (_) => const ErrorScreen(),
   };
 
   static List<Route<dynamic>> onGenerateInitialRoutes(String initialRoute) {
@@ -136,6 +135,15 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => CategoriesPage(
+            fullName: fullName is String ? fullName : null,
+          ),
+        );
+
+      case AppRoutes.budgets:
+        final fullName = settings.arguments;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => BudgetsPage(
             fullName: fullName is String ? fullName : null,
           ),
         );

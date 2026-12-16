@@ -163,6 +163,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    _controller.setSearchQuery('');
+    if (_controller.filter != TransactionFilter.all) {
+      _controller.setFilter(TransactionFilter.all);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.embedded) {
@@ -296,7 +304,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   onLogin: _openLogin,
                 )
               else if (visible.isEmpty)
-                const TransactionEmptyState()
+                TransactionEmptyState(
+                  isFiltered:
+                      hasSearch || _controller.filter != TransactionFilter.all,
+                  searchQuery: _controller.searchQuery,
+                  filterLabel: _controller.filter == TransactionFilter.all
+                      ? null
+                      : _controller.filter.label,
+                  selectedMonth: _controller.selectedMonth,
+                  onAddTransaction: () => _openTransactionForm(),
+                  onResetFilters: _resetFilters,
+                )
               else ...[
                 ListView.builder(
                   shrinkWrap: true,

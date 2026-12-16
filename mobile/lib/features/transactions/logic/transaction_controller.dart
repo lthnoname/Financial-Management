@@ -51,6 +51,7 @@ class TransactionController extends ChangeNotifier {
   String? _errorMessage;
   bool _requiresAuth = false;
   bool _disposed = false;
+  int _loadSeq = 0;
 
   DateTime get selectedMonth => _selectedMonth;
   TransactionFilter get filter => _filter;
@@ -102,6 +103,7 @@ class TransactionController extends ChangeNotifier {
   }
 
   Future<void> loadTransactions() async {
+    final requestSeq = ++_loadSeq;
     _isLoading = true;
     _isLoadingMore = false;
     _errorMessage = null;
@@ -116,17 +118,21 @@ class TransactionController extends ChangeNotifier {
         page: 0,
         size: pageSize,
       );
+      if (requestSeq != _loadSeq) return;
       final page = TransactionPage.fromJson(json);
       _transactions = page.content;
       _currentPage = page.page;
       _totalPages = page.totalPages;
       _totalElements = page.totalElements;
     } on TransactionApiException catch (error) {
+      if (requestSeq != _loadSeq) return;
       _errorMessage = error.message;
       _requiresAuth = _isUnauthorizedError(error);
     } finally {
-      _isLoading = false;
-      _safeNotify();
+      if (requestSeq == _loadSeq) {
+        _isLoading = false;
+        _safeNotify();
+      }
     }
   }
 

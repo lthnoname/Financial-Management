@@ -4,12 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/network/budget_api.dart';
 import '../../core/network/category_api.dart';
 import '../../core/network/session_manager.dart';
 import '../../core/network/transaction_api.dart';
 import '../../core/routing/app_routes.dart';
+import '../budgets/presentation/pages/budgets_page.dart';
 import '../categories/presentation/pages/categories_page.dart';
 import '../transactions/presentation/pages/transactions_page.dart';
+import '../transactions/presentation/widgets/transaction_empty_state.dart';
 
 const ink = Color(0xFF15243B);
 const forest = Color(0xFF3659E3);
@@ -118,6 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final http.Client _httpClient;
   late final TransactionApi _transactionApi;
   late final CategoryApi _categoryApi;
+  late final BudgetApi _budgetApi;
   int tab = 0;
 
   @override
@@ -126,6 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _httpClient = http.Client();
     _transactionApi = TransactionApi(_httpClient);
     _categoryApi = CategoryApi(_httpClient);
+    _budgetApi = BudgetApi(_httpClient);
     final passedName = widget.fullName?.trim();
     if (passedName != null && passedName.isNotEmpty) {
       _session.updateLocalProfile(fullName: passedName, notify: false);
@@ -152,7 +157,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _loadTransactions() async {
     try {
-      final page = await _transactionApi.listTransactions();
+      final windowStart = DateTime(month.year, month.month - 5, 1);
+      final windowEnd = DateTime(month.year, month.month + 1, 0);
+      final page = await _transactionApi.listTransactions(
+        from: windowStart,
+        to: windowEnd,
+        page: 0,
+        size: 100,
+      );
       final content = page['content'];
 
       if (content is! List) {
@@ -161,19 +173,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
       }
 
-      final loaded = content.map((item) {
-        final row = Map<String, dynamic>.from(item as Map);
+      final loaded = content.whereType<Map>().map((item) {
+        final row = Map<String, dynamic>.from(item);
         final storedNote = row['note'] as String? ?? '';
         final parts = storedNote.split(' — ');
+        final rawAmount = row['amount'];
+        final rawDate = row['date'] as String?;
 
         return MoneyEntry(
-          id: row['id'] as int,
+          id: (row['id'] as num?)?.toInt(),
           title: parts.first.isEmpty
               ? (row['categoryName'] as String? ?? 'Giao dịch')
               : parts.first,
           category: row['categoryName'] as String? ?? 'Khác',
-          amount: (row['amount'] as num).toDouble(),
-          date: DateTime.parse(row['date'] as String),
+          amount: rawAmount is num ? rawAmount.toDouble() : 0.0,
+          date: DateTime.tryParse(rawDate ?? '') ?? DateTime.now(),
           type: row['type'] == 'INCOME'
               ? FlowType.income
               : FlowType.expense,
@@ -294,8 +308,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String compact(double n) => n >= 1000000
       ? '${(n / 1000000).toStringAsFixed(1)}tr'
       : '${(n / 1000).round()}k';
-  void _shiftMonth(int n) =>
-      setState(() => month = DateTime(month.year, month.month + n));
+  void _shiftMonth(int n) {
+    setState(() => month = DateTime(month.year, month.month + n));
+    if (_session.isAuthenticated) {
+      _loadTransactions();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -346,13 +364,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         onTransactionsChanged:
                                             _loadTransactions,
                                       )
+                                    : tab == 2
+                                    ? BudgetsPage(
+                                        embedded: true,
+                                        desktop: desktop,
+                                        fullName: _displayName,
+                                        api: _budgetApi,
+                                        initialMonth: month,
+                                      )
                                     : tab == 3
                                     ? CategoriesPage(
                                         embedded: true,
                                         desktop: desktop,
                                         fullName: _displayName,
                                         api: _categoryApi,
-                                        onCategoriesChanged: _loadCategories,
+                                        onCategoriesChanged: () {
+                                          _loadCategories();
+                                          if (_session.isAuthenticated) {
+                                            _loadTransactions();
+                                          }
+                                        },
                                       )
                                     : Column(
                                         crossAxisAlignment:
@@ -360,30 +391,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         children: [
                                           _heading(desktop),
                                           const SizedBox(height: 26),
-                                          if (tab == 0)
-                                            _dashboard()
-                                          else
-                                            _budgets(),
-                                          const SizedBox(height: 24),
-                                          const Row(
-                                            children: [
-                                              Icon(
-                                                Icons.science_outlined,
-                                                color: muted,
-                                                size: 14,
-                                              ),
-                                              SizedBox(width: 6),
-                                              Flexible(
-                                                child: Text(
-                                                  'Bản demo • Dữ liệu mẫu được lưu trong phiên sử dụng',
-                                                  style: TextStyle(
-                                                    color: muted,
-                                                    fontSize: 11,
+                                          _dashboard(),
+                                          if (!_session.isAuthenticated) ...[
+                                            const SizedBox(height: 24),
+                                            const Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.science_outlined,
+                                                  color: muted,
+                                                  size: 14,
+                                                ),
+                                                SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Bản demo • Dữ liệu mẫu được lưu trong phiên sử dụng',
+                                                    style: TextStyle(
+                                                      color: muted,
+                                                      fontSize: 11,
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
                               ),
@@ -1299,7 +1329,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             style: TextStyle(color: muted, fontSize: 12),
           )
         else
-          ...categories
+          ...monthEntries
+              .where((e) => e.type == FlowType.expense)
+              .map((e) => e.category)
+              .toSet()
               .where((c) => _categoryTotal(c) > 0)
               .map(
                 (c) => Padding(
@@ -1423,16 +1456,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   if (v == 'edit') {
                     _showEntryForm(entry: e);
                   } else {
-                    setState(() => e.deleted = true);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Đã xóa giao dịch'),
-                        action: SnackBarAction(
-                          label: 'Hoàn tác',
-                          onPressed: () => setState(() => e.deleted = false),
-                        ),
-                      ),
-                    );
+                    _deleteEntry(e);
                   }
                 },
                 itemBuilder: (_) => const [
@@ -1446,132 +1470,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     ),
   );
-  Widget _empty() => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 36),
-    child: Center(
-      child: Column(
-        children: [
-          Icon(Icons.receipt_long_outlined, color: muted, size: 36),
-          SizedBox(height: 12),
-          Text(
-            'Chưa có giao dịch',
-            style: TextStyle(color: ink, fontWeight: FontWeight.w600),
-          ),
-          SizedBox(height: 6),
-          Text(
-            'Thêm khoản thu chi đầu tiên để bắt đầu.',
-            style: TextStyle(color: muted, fontSize: 12),
-          ),
-        ],
-      ),
-    ),
+  Widget _empty() => TransactionEmptyState(
+    selectedMonth: month,
+    onAddTransaction: () => _showEntryForm(),
   );
 
-  Widget _budgets() => LayoutBuilder(
-    builder: (context, box) {
-      final detail = _panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _section(
-              'Chi tiết sử dụng',
-              'Tỷ trọng từng danh mục trong hạn mức tổng',
+  Future<void> _deleteEntry(MoneyEntry entry) async {
+    if (_session.isAuthenticated && entry.id != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Xóa giao dịch?'),
+          content: Text(
+            'Bạn có chắc muốn xóa giao dịch "${entry.title}" (${money(entry.amount)}) không?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Hủy'),
             ),
-            const SizedBox(height: 24),
-            ...categories
-                .where((c) => c != 'Lương')
-                .map(
-                  (c) => Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Icon(_icon(c), color: _color(c), size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                c,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              money(_categoryTotal(c)),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(
-                          value: (_categoryTotal(c) / monthlyBudget).clamp(
-                            0.0,
-                            1.0,
-                          ),
-                          minHeight: 7,
-                          backgroundColor: canvas,
-                          color: _color(c),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Xóa'),
+            ),
           ],
         ),
       );
-      if (box.maxWidth > 750)
-      {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 330, child: _budgetSummary()),
-            const SizedBox(width: 22),
-            Expanded(child: detail),
-          ],
-        );
+      if (confirmed != true || !mounted) return;
+
+      try {
+        await _transactionApi.deleteTransaction(entry.id!);
+        if (!mounted) return;
+        setState(() => entries.remove(entry));
+        _snack('Đã xóa giao dịch');
+      } on TransactionApiException catch (error) {
+        if (mounted) _snack(error.message);
       }
-      return Column(
-        children: [_budgetSummary(), const SizedBox(height: 20), detail],
-      );
-    },
-  );
+      return;
+    }
+
+    setState(() => entry.deleted = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Đã xóa giao dịch'),
+        action: SnackBarAction(
+          label: 'Hoàn tác',
+          onPressed: () => setState(() => entry.deleted = false),
+        ),
+      ),
+    );
+  }
 
   Future<void> _editBudget() async {
-    final controller = TextEditingController(
-      text: monthlyBudget.toStringAsFixed(0),
-    );
     final result = await showDialog<double>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hạn mức tháng'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: 'Số tiền (${_session.currency})'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = double.tryParse(
-                controller.text.replaceAll('.', '').replaceAll(',', ''),
-              );
-              if (value != null && value.isFinite && value > 0) {
-                Navigator.pop(ctx, value);
-              }
-            },
-            child: const Text('Lưu hạn mức'),
-          ),
-        ],
+      builder: (_) => _EditMonthlyBudgetDialog(
+        initialValue: monthlyBudget,
+        currency: _session.currency,
       ),
     );
     if (result != null && mounted) setState(() => monthlyBudget = result);
@@ -1746,11 +1701,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         child: InkWell(
                           onTap: () async {
+                            final now = DateTime.now();
+                            final today = DateTime(now.year, now.month, now.day);
                             final selectedDate = await showDatePicker(
                               context: context,
-                              initialDate: date,
+                              initialDate: date.isAfter(today) ? today : date,
                               firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
+                              lastDate: today,
                               helpText: 'Chọn ngày giao dịch',
                               cancelText: 'Hủy',
                               confirmText: 'Chọn',
@@ -1909,4 +1866,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _snack(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+}
+
+class _EditMonthlyBudgetDialog extends StatefulWidget {
+  const _EditMonthlyBudgetDialog({
+    required this.initialValue,
+    required this.currency,
+  });
+
+  final double initialValue;
+  final String currency;
+
+  @override
+  State<_EditMonthlyBudgetDialog> createState() =>
+      _EditMonthlyBudgetDialogState();
+}
+
+class _EditMonthlyBudgetDialogState extends State<_EditMonthlyBudgetDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialValue.toStringAsFixed(0),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Hạn mức tháng'),
+      content: TextField(
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: 'Số tiền (${widget.currency})'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = double.tryParse(
+              _controller.text.replaceAll('.', '').replaceAll(',', ''),
+            );
+            if (value != null && value.isFinite && value > 0) {
+              Navigator.pop(context, value);
+            }
+          },
+          child: const Text('Lưu hạn mức'),
+        ),
+      ],
+    );
+  }
 }
