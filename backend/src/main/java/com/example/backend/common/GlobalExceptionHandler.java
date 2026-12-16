@@ -35,7 +35,9 @@ public class GlobalExceptionHandler {
         body.put("status", status.value());
         body.put("error", status.getReasonPhrase());
         body.put("message", message);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(body);
     }
 
     @ExceptionHandler(AuthException.class)
