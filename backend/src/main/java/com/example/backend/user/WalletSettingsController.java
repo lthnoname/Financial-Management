@@ -33,13 +33,31 @@ public class WalletSettingsController {
         return settings.update(currentUser.require(principal), request);
     }
 
-    public record UpdateWallet(String currency, String timezone, BigDecimal openingBalance) {}
+    public record UpdateWallet(
+            String fullName,
+            String oldPassword,
+            String newPassword,
+            String currency,
+            String timezone,
+            BigDecimal openingBalance) {}
 
-    public record WalletProfile(Integer id, String identifier, String fullName, String currency,
-                                String timezone, BigDecimal openingBalance) {
+    public record WalletProfile(
+            Integer id,
+            String identifier,
+            String fullName,
+            String email,
+            String currency,
+            String timezone,
+            BigDecimal openingBalance) {
         static WalletProfile from(User user, UserSettings settings) {
-            return new WalletProfile(user.getId(), user.getIdentifier(), user.getFullName(),
-                    settings.getCurrency(), settings.getTimezone(), settings.getOpeningBalance());
+            return new WalletProfile(
+                    user.getId(),
+                    user.getIdentifier(),
+                    user.getFullName(),
+                    user.getEmail(),
+                    settings.getCurrency(),
+                    settings.getTimezone(),
+                    settings.getOpeningBalance());
         }
     }
 }

@@ -253,6 +253,7 @@ public class AuthService {
         }
         if (!token.getOtpCode().equals(request.resetToken())) {
             token.increaseAttempt();
+            otpTokenRepository.save(token);
             throw new AuthException(HttpStatus.BAD_REQUEST, "Mã khôi phục không chính xác");
         }
 
@@ -261,6 +262,7 @@ public class AuthService {
         token.markUsed();
         userRepository.save(user);
         otpTokenRepository.save(token);
+        refreshTokenRepository.revokeAllActiveByUserId(user.getId());
 
         return new MessageResponse("Đặt lại mật khẩu thành công.");
     }

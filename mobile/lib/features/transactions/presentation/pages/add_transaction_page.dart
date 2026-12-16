@@ -74,7 +74,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     _selectedCategoryId = existing?.categoryId;
     if (existing != null) {
       _titleController.text = existing.title;
-      _amountController.text = existing.amount.toStringAsFixed(0);
+      _amountController.text = _formatInitialAmount(existing.amount);
       _noteController.text = existing.note;
     }
 
@@ -95,9 +95,17 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     super.dispose();
   }
 
-  List<CategoryItem> get _availableCategories => _categories
-      .where((item) => item.isActive && item.type == _type)
-      .toList();
+  List<CategoryItem> get _availableCategories {
+    final existingCategoryId = widget.initialTransaction?.categoryId;
+    return _categories
+        .where(
+          (item) =>
+              item.type == _type &&
+              (item.isActive ||
+                  (_isEditing && item.id == existingCategoryId)),
+        )
+        .toList();
+  }
 
   void _syncCategorySelection() {
     final available = _availableCategories;
@@ -139,10 +147,47 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
   }
 
+  String _formatInitialAmount(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
+  }
+
+  String _normalizeNumericString(String value) {
+    final hasDot = value.contains('.');
+    final hasComma = value.contains(',');
+
+    if (hasDot && hasComma) {
+      if (value.lastIndexOf(',') > value.lastIndexOf('.')) {
+        return value.replaceAll('.', '').replaceAll(',', '.');
+      }
+      return value.replaceAll(',', '');
+    }
+    if (hasComma) {
+      final parts = value.split(',');
+      if (parts.length == 2 && parts[1].length <= 2) {
+        return '${parts[0]}.${parts[1]}';
+      }
+      return value.replaceAll(',', '');
+    }
+    if (hasDot) {
+      final parts = value.split('.');
+      if (parts.length == 2 && parts[1].length <= 2) {
+        return value;
+      }
+      return value.replaceAll('.', '');
+    }
+    return value;
+  }
+
   double? _parseAmount(String raw) {
-    final normalized = raw.trim().replaceAll('.', '').replaceAll(',', '');
+    final trimmed = raw.trim().replaceAll(' ', '');
+    if (trimmed.isEmpty) return null;
+    final normalized = _normalizeNumericString(trimmed);
+    final dotIndex = normalized.indexOf('.');
+    if (dotIndex >= 0 && normalized.length - dotIndex - 1 > 2) return null;
     final parsed = double.tryParse(normalized);
-    if (parsed == null || !parsed.isFinite || parsed <= 0) return null;
+    if (parsed == null || !parsed.isFinite || parsed < 0.01) return null;
     return parsed;
   }
 
@@ -303,36 +348,40 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                                   const SizedBox(height: 16),
                                   TextFormField(
                                     controller: _titleController,
+                                    maxLength: 100,
                                     textCapitalization:
                                         TextCapitalization.sentences,
                                     decoration: const InputDecoration(
                                       labelText: 'Tên giao dịch',
                                       hintText: 'Ví dụ: Cà phê sáng, Đi làm...',
+                                      counterText: '',
                                       prefixIcon: Icon(
                                         Icons.edit_note_rounded,
                                         color: TransactionColors.muted,
                                       ),
                                     ),
-                                    validator: (value) =>
-                                        value?.trim().isNotEmpty == true
-                                            ? null
-                                            : 'Vui lòng nhập tên giao dịch',
+                                    validator: (value) {
+                                      final trimmed = value?.trim() ?? '';
+                                      if (trimmed.isEmpty) {
+                                        return 'Vui lòng nhập tên giao dịch';
+                                      }
+                                      if (trimmed.length > 100) {
+                                        return 'Tên giao dịch tối đa 100 ký tự';
+                                      }
+                                      return null;
+                                    },
                                   ),
                                   const SizedBox(height: 16),
                                   TextFormField(
                                     controller: _amountController,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
-                                      decimal: false,
+                                      decimal: true,
                                       signed: false,
                                     ),
                                     inputFormatters: [
-                                      TextInputFormatter.withFunction(
-                                        (oldValue, newValue) =>
-                                            RegExp(r'^\d*$')
-                                                    .hasMatch(newValue.text)
-                                                ? newValue
-                                                : oldValue,
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'[0-9.,]'),
                                       ),
                                     ],
                                     decoration: InputDecoration(
@@ -345,7 +394,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                                     ),
                                     validator: (value) {
                                       if (_parseAmount(value ?? '') == null) {
-                                        return 'Số tiền phải lớn hơn 0';
+                                        return 'Số tiền phải lớn hơn 0 (tối đa 2 số thập phân)';
                                       }
                                       return null;
                                     },
@@ -391,7 +440,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                                     controller: _noteController,
                                     minLines: 2,
                                     maxLines: 4,
-                                    maxLength: 400,
+                                    maxLength: 395,
                                     textCapitalization:
                                         TextCapitalization.sentences,
                                     decoration: const InputDecoration(

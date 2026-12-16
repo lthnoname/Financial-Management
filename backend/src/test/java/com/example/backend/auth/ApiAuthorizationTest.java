@@ -86,6 +86,9 @@ class ApiAuthorizationTest {
     @MockitoBean
     private UserSettingsRepository userSettingsRepository;
 
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
+
     private User userA;
     private User userB;
     private Category categoryOfA;
@@ -222,5 +225,15 @@ class ApiAuthorizationTest {
                 .andExpect(jsonPath("$.identifier").value("usera@example.com"));
 
         verify(userSettingsRepository, never()).findByUserId(2);
+    }
+
+    @Test
+    @DisplayName("NFR-06: Đường dẫn không tồn tại trả về 404 chuẩn JSON thay vì 500")
+    void unknownPathReturnsStandardized404() throws Exception {
+        mvc.perform(get("/api/v1/does-not-exist")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"));
     }
 }

@@ -21,6 +21,7 @@ public class CreateTransactionRequest {
     private BigDecimal amount;
 
     @NotNull(message = "Danh mục không được để trống")
+    @Positive(message = "Danh mục không hợp lệ")
     @Schema(description = "ID của danh mục", example = "1")
     private Integer categoryId;
 
