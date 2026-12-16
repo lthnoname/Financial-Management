@@ -160,6 +160,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
         id: category.id,
         isActive: nextActive,
       );
+      if (!mounted) return;
       widget.onCategoriesChanged?.call();
       _showMessage(
         nextActive ? 'Đã mở lại danh mục' : 'Đã vô hiệu hóa danh mục',
@@ -200,6 +201,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
 
     try {
       await _controller.deleteCategory(category.id);
+      if (!mounted) return;
       widget.onCategoriesChanged?.call();
       _showMessage('Đã xóa danh mục');
     } on CategoryApiException catch (error) {

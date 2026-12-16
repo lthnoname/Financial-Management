@@ -66,6 +66,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (fullName.isEmpty) {
         _fullNameError = 'Vui lòng nhập họ và tên';
         isValid = false;
+      } else if (fullName.length > 100) {
+        _fullNameError = 'Họ và tên tối đa 100 ký tự';
+        isValid = false;
       } else {
         _fullNameError = null;
       }
@@ -76,6 +79,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } else if (username.length < 3) {
         _usernameError = 'Tên đăng nhập tối thiểu 3 ký tự';
         isValid = false;
+      } else if (username.length > 100) {
+        _usernameError = 'Tên đăng nhập tối đa 100 ký tự';
+        isValid = false;
       } else if (username.contains(' ')) {
         _usernameError = 'Tên đăng nhập không được chứa khoảng trắng';
         isValid = false;
@@ -83,7 +89,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _usernameError = null;
       }
 
-      if (email.isNotEmpty && !_emailPattern.hasMatch(email)) {
+      if (email.isEmpty) {
+        _emailError = 'Vui lòng nhập email để nhận mã OTP';
+        isValid = false;
+      } else if (email.length > 254 || !_emailPattern.hasMatch(email)) {
         _emailError = 'Vui lòng nhập email hợp lệ';
         isValid = false;
       } else {
@@ -242,7 +251,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             AppTextField(
               label: 'Email nhận mã OTP',
-              hintText: 'name@example.com (tùy chọn)',
+              hintText: 'name@example.com',
+              isRequired: true,
               controller: _emailController,
               focusNode: _emailFocus,
               errorText: _emailError,

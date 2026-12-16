@@ -269,29 +269,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    TextField(
+                    _SheetSearchField(
+                      hintText: 'Tìm theo mã (USD, VND) hoặc tên...',
                       onChanged: (value) => setSheetState(() => query = value),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Tìm theo mã (USD, VND) hoặc tên...',
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        suffixIcon: query.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Xóa tìm kiếm',
-                                onPressed: () =>
-                                    setSheetState(() => query = ''),
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
-                                ),
-                              )
-                            : null,
-                      ),
                     ),
                     const SizedBox(height: 14),
                     Flexible(
@@ -497,29 +477,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
-                    TextField(
+                    _SheetSearchField(
+                      hintText: 'Tìm theo thành phố, múi giờ (UTC+7, Tokyo)...',
                       onChanged: (value) => setSheetState(() => query = value),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Tìm theo thành phố, múi giờ (UTC+7, Tokyo)...',
-                        prefixIcon: const Icon(
-                          Icons.search_rounded,
-                          color: AppColors.textSecondary,
-                          size: 20,
-                        ),
-                        suffixIcon: query.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Xóa tìm kiếm',
-                                onPressed: () =>
-                                    setSheetState(() => query = ''),
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: AppColors.textSecondary,
-                                ),
-                              )
-                            : null,
-                      ),
                     ),
                     const SizedBox(height: 14),
                     Flexible(
@@ -1858,6 +1818,64 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _SheetSearchField extends StatefulWidget {
+  const _SheetSearchField({
+    required this.hintText,
+    required this.onChanged,
+  });
+
+  final String hintText;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SheetSearchField> createState() => _SheetSearchFieldState();
+}
+
+class _SheetSearchFieldState extends State<_SheetSearchField> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      onChanged: (value) {
+        setState(() {});
+        widget.onChanged(value);
+      },
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: AppColors.textSecondary,
+          size: 20,
+        ),
+        suffixIcon: _controller.text.isNotEmpty
+            ? IconButton(
+                tooltip: 'Xóa tìm kiếm',
+                onPressed: () {
+                  _controller.clear();
+                  setState(() {});
+                  widget.onChanged('');
+                },
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+              )
+            : null,
       ),
     );
   }

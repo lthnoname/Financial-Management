@@ -31,7 +31,10 @@ class TransactionApi {
     final token = SessionManager.instance.accessToken;
 
     if (token == null || token.isEmpty) {
-      throw const TransactionApiException('Bạn cần đăng nhập trước.');
+      throw const TransactionApiException(
+        'Bạn cần đăng nhập trước.',
+        statusCode: 401,
+      );
     }
 
     return {
@@ -79,7 +82,7 @@ class TransactionApi {
       final message = data?['message'];
 
       throw TransactionApiException(
-        message is String
+        message is String && response.statusCode < 500
             ? message
             : 'Không tải được danh mục (HTTP ${response.statusCode}).',
         statusCode: response.statusCode,
@@ -173,7 +176,7 @@ class TransactionApi {
       final message = data?['message'];
 
       throw TransactionApiException(
-        message is String
+        message is String && response.statusCode < 500
             ? message
             : 'Xóa giao dịch thất bại (HTTP ${response.statusCode}).',
         statusCode: response.statusCode,
@@ -217,7 +220,7 @@ class TransactionApi {
       final message = data?['message'];
 
       throw TransactionApiException(
-        message is String
+        message is String && response.statusCode < 500
             ? message
             : 'Yêu cầu thất bại (HTTP ${response.statusCode}).',
         statusCode: response.statusCode,
