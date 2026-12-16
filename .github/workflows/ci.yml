@@ -87,5 +87,19 @@ jobs:
       - name: Make Maven wrapper executable
         run: chmod +x mvnw
 
+      - name: Prepare Maven
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw --version; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven download failed (attempt $attempt/3); retrying in 5 seconds..."
+              sleep 5
+            fi
+          done
+          exit 1
+
       - name: Run backend tests
         run: ./mvnw -B test
