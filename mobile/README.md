@@ -14,8 +14,8 @@ mobile/
 │   ├── core/                      # Các tài nguyên dùng chung toàn hệ thống
 │   │   ├── routing/               # Quản lý định tuyến (AppRoutes, AppRouter)
 │   │   ├── theme/                 # Design System (AppColors, AppTextStyles, AppTheme)
-│   │   └── network/               # Cấu hình API client (Dio/Http)
-│   ├── features/                  # Các module tính năng theo nghiệp vụ (auth, dashboard...)
+│   │   └── network/               # API clients dùng package http (AuthApi, TransactionApi, CategoryApi, SessionManager)
+│   ├── features/                  # Các module theo nghiệp vụ (auth, categories, common, dashboard, profile, transactions)
 │   └── shared/                    # Các widget, models và tiện ích tái sử dụng
 │       └── widgets/               # Bộ Reusable UI Components chuẩn (Button, Input, Dialog...)
 └── test/                          # Unit và Widget tests tự động
@@ -31,7 +31,7 @@ mobile/
 Tạo file trong thư mục tính năng tương ứng, ví dụ `lib/features/auth/screens/login_screen.dart`:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 
@@ -113,7 +113,33 @@ Toàn bộ component dùng chung được tập hợp tại `lib/shared/widgets/
 
 ---
 
-## 4. Chạy kiểm thử (Testing)
+## 4. Chạy ứng dụng kết nối Backend cục bộ
+
+Cài đặt phụ thuộc:
+
+```bash
+flutter pub get
+```
+
+Khởi chạy theo thiết bị thử nghiệm (mặc định `API_BASE_URL` là `http://localhost:8080`):
+
+- **Điện thoại Android thật qua USB:**
+  ```bash
+  adb reverse tcp:8080 tcp:8080
+  flutter run
+  ```
+- **Android Emulator:**
+  ```bash
+  flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
+  ```
+- **Chrome (Web, khớp CORS `http://localhost:3000`):**
+  ```bash
+  flutter run -d chrome --web-hostname=localhost --web-port=3000 --dart-define=API_BASE_URL=http://localhost:8080
+  ```
+
+---
+
+## 5. Chạy kiểm thử (Testing)
 
 Chạy phân tích mã nguồn và toàn bộ test cases:
 
