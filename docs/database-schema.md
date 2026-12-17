@@ -210,28 +210,21 @@ Khớp với Entity `com.example.backend.user.User`.
 
 ## 4. Chiến lược Đánh Chỉ mục — Database Indexing (`NFR-04`)
 
-Để đảm bảo API danh sách giao dịch (`GET /api/v1/transactions`) và các API thống kê báo cáo (`GET /api/v1/reports/*`) phản hồi **dưới 2 giây với 10.000 giao dịch demo** (`NFR-04`), hệ thống sử dụng các Composite Index và Partial Index sau:
+API danh sách giao dịch (`GET /api/v1/transactions`) dùng các index partial được tạo ở migration V7. Cột loại thu/chi nằm trong `categories`, không nằm trong `transactions`; truy vấn lọc theo loại join sang bảng danh mục. Kiểm thử NFR-04 đo API với 10.000 giao dịch hoạt động, một trang 100 dòng và các bộ lọc phổ biến.
 
-```sql
--- 1. Tối ưu lọc & phân trang giao dịch chưa xóa mềm theo người dùng và khoảng ngày (FR-11, NFR-04)
-CREATE INDEX idx_transactions_user_date
-    ON transactions (user_id, transaction_date DESC, id DESC)
-    WHERE is_deleted = FALSE;
+Các index đang có:
 
--- 2. Tối ưu thống kê báo cáo & tính tổng chi theo danh mục trong tháng (FR-17, FR-22)
-CREATE INDEX idx_transactions_user_category_date
-    ON transactions (user_id, category_id, transaction_date)
-    WHERE is_deleted = FALSE;
+| Index | Cột | Phạm vi | Mục đích |
+| --- | --- | --- | --- |
+| `idx_transactions_category_id` | `category_id` | Full index | Foreign-key lookups and joins from category filters, including transaction-type filters. |
+| `idx_transactions_user_date_active` | `user_id, transaction_date DESC, id DESC` | `is_deleted = FALSE` | Lọc theo người dùng, lọc ngày và phân trang theo thứ tự mới nhất. |
+| `idx_transactions_user_category_date_active` | `user_id, category_id, transaction_date DESC, id DESC` | `is_deleted = FALSE` | Lọc theo danh mục và ngày, đồng thời giữ thứ tự phân trang. |
+| `idx_transactions_budget_spending_cover` | `user_id, category_id, transaction_date`, include `amount` | `is_deleted = FALSE` | Tổng hợp chi phí theo danh mục và kỳ ngân sách. |
+| `idx_transactions_monthly_spending_cover` | `user_id, transaction_date, category_id`, include `amount` | `is_deleted = FALSE` | Tổng hợp giao dịch theo tháng và danh mục. |
 
--- 3. Tối ưu lọc giao dịch theo loại Thu/Chi (FR-11, FR-19, FR-20)
-CREATE INDEX idx_transactions_user_type_date
-    ON transactions (user_id, type, transaction_date)
-    WHERE is_deleted = FALSE;
+Các index V9 còn hỗ trợ ngân sách. Trước khi thêm index mới, kiểm tra kế hoạch thực thi của truy vấn bằng `EXPLAIN (ANALYZE, BUFFERS)` để tránh tạo index trùng với các index hiện có.
 
--- 4. Tối ưu tra cứu ngân sách theo tháng (FR-15, FR-17)
-CREATE INDEX idx_budgets_user_month
-    ON budgets (user_id, budget_month);
-```
+Kiểm thử tích hợp `TransactionListPerformanceIntegrationTest` xác nhận median phản hồi dưới 2 giây cho các truy vấn danh sách mặc định, theo ngày, danh mục và loại. Chạy trên PostgreSQL trong Docker Compose với một database kiểm thử riêng.
 
 ---
 
@@ -241,6 +234,12 @@ Các file SQL được đặt tại `backend/src/main/resources/db/migration/` t
 
 | Phiên bản | Tên file | Nội dung |
 | :--- | :--- | :--- |
-| `V1` | `V1__init_auth_and_users.sql` | Tạo bảng `users`, `user_settings`, `refresh_tokens`, `otp_tokens` |
-| `V2` | `V2__create_categories_and_seed_defaults.sql` | Tạo bảng `categories` và `INSERT` bộ danh mục mặc định (`FR-12`) |
-| `V3` | `V3__create_transactions_and_budgets.sql` | Tạo bảng `transactions`, `budgets` và các Index hiệu năng (`NFR-04`) |
+| `V1` | `V1__create_core_schema.sql` | Tạo bảng người dùng, danh mục, giao dịch, refresh token và ngân sách. |
+| `V2` | `V2__add_categories_and_wallet_settings.sql` | Bổ sung thiết lập ví, trạng thái danh mục và khởi tạo mặc định cho từng người dùng. |
+| `V3` | `V3__create_otp_tokens.sql` | Tạo bảng và index tra cứu OTP. |
+| `V4` | `V4__add_refresh_token_revocation.sql` | Bổ sung thu hồi refresh token và index token còn hiệu lực. |
+| `V5` | `V5__add_email_to_users.sql` | Bổ sung email cho người dùng. |
+| `V6` | `V6__create_pending_registrations.sql` | Tạo bảng đăng ký chờ OTP và index thời hạn. |
+| `V7` | `V7__soft_delete_transactions.sql` | Bổ sung xóa mềm và partial index cho giao dịch hoạt động. |
+| `V8` | `V8__enforce_monthly_budget_uniqueness.sql` | Ràng buộc ngân sách theo tháng dương lịch và unique index. |
+| `V9` | `V9__optimize_budget_spending_queries.sql` | Thêm covering index cho truy vấn tổng hợp ngân sách. |

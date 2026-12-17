@@ -36,6 +36,83 @@ Ví dụ nếu ví có số dư đầu kỳ 1.000.000 VND, trong kỳ thu 5.000.
 
 Hai API xuất file dùng bộ lọc giống nhau. CSV giữ nguyên Unicode. PDF nhúng Noto Sans để hiển thị tiếng Việt. Ký tự nằm ngoài bộ glyph của font, chẳng hạn một số emoji trong tên danh mục, hiển thị thành `?` trong PDF. [Nguồn Noto Sans và giấy phép SIL OFL](https://github.com/notofonts/noto-fonts/tree/ffebf8c1ee449e544955a7e813c54f9b73848eac).
 
+## Seed dữ liệu demo và kiểm tra NFR-04
+
+Chạy từ thư mục `backend` sau khi PostgreSQL trong Docker Compose đã sẵn sàng. Khi tạo volume PostgreSQL lần đầu, Compose cài một marker phía database để nhận diện môi trường local. Script từ chối chạy nếu marker này không tồn tại, database đích không khớp hoặc thiếu xác nhận rõ ràng; script chỉ xóa giao dịch có marker do chính nó tạo cho tài khoản demo.
+
+Khai báo thông tin database local trong PowerShell:
+
+```powershell
+$dbUser = 'admin'
+$dbName = 'finance_db'
+```
+
+Nếu volume PostgreSQL đã tồn tại trước khi thêm marker, cài marker một lần bằng lệnh sau trước khi chạy seed:
+
+```powershell
+Get-Content -Raw .\scripts\mark-local-database.sql | docker compose exec -T postgres-db psql -U $dbUser -d $dbName -v ON_ERROR_STOP=1
+```
+
+Trên Linux, chạy từ thư mục `backend`. Lệnh bên dưới đọc thông tin database đã cấu hình trong Compose và gửi file SQL từ máy host vào `psql`; không cần dựa vào đường dẫn mount bên trong container:
+
+```bash
+docker compose exec -T postgres-db sh -c \
+  'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < scripts/mark-local-database.sql
+```
+
+Xác nhận marker trước khi seed. Cột thứ ba phải là `local`:
+
+```bash
+printf '%s\n' "SELECT current_database(), current_user, current_setting('pocketbudget.environment', true);" |
+  docker compose exec -T postgres-db sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -AtF " | "'
+```
+
+Tên container như `finance-postgres` không phải tên database hay tên role. Nếu lệnh seed báo marker không khớp hoặc `unrecognized value ":seed_allowed"`, kiểm tra marker ở trên; marker bị thiếu làm điều kiện an toàn không nhận được giá trị hợp lệ. Không chạy seed cho đến khi marker là `local`.
+
+Chạy seed script:
+
+```powershell
+Get-Content -Raw .\scripts\seed-demo.sql | docker compose exec -T postgres-db psql -v ON_ERROR_STOP=1 -v seed_demo_confirm=LOCAL_ONLY -v seed_demo_db=$dbName -U $dbUser -d $dbName
+```
+
+Tài khoản đăng nhập demo là `demo@pocketbudget.local` với mật khẩu `PocketBudget-Demo-2026!`. Chỉ dùng dữ liệu đăng nhập này trên môi trường local/demo.
+
+Kiểm tra độ trễ trên database riêng để không dùng chung dữ liệu trình diễn. Tạo database kiểm thử một lần, rồi chạy test với chính sách và giá trị `POSTGRES_USER`/`POSTGRES_PASSWORD` trong `.env`:
+
+```powershell
+docker compose exec -T postgres-db createdb -U $dbUser financial_management_perf_test
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5433/financial_management_perf_test'
+$env:SPRING_DATASOURCE_USERNAME = $dbUser
+$env:SPRING_DATASOURCE_PASSWORD = '<POSTGRES_PASSWORD from .env>'
+.\mvnw.cmd -Dtest=TransactionListPerformanceIntegrationTest test
+```
+
+Trên Linux, chạy từ thư mục `backend`. Tạo database kiểm thử một lần; nếu database đã tồn tại thì bỏ qua lệnh `createdb`:
+
+```bash
+docker compose exec -T postgres-db sh -c \
+  'createdb -U "$POSTGRES_USER" financial_management_perf_test'
+```
+
+Chạy test bằng các giá trị hiện có trong `.env`. Khối lệnh chạy trong subshell, nên không sửa file `.env` hay giữ các biến tạm trong terminal sau khi kết thúc:
+
+```bash
+(
+  set -a
+  . ./.env
+  set +a
+
+  SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5433/financial_management_perf_test' \
+  SPRING_DATASOURCE_USERNAME="$POSTGRES_USER" \
+  SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
+  sh ./mvnw -Dtest=TransactionListPerformanceIntegrationTest test
+)
+```
+
+Test tạo 10.000 giao dịch đang hoạt động trong transaction kiểm thử riêng, làm nóng từng truy vấn một lần, rồi đo năm lần cho mỗi trường hợp mặc định, ngày, danh mục và loại. Median của từng trường hợp phải dưới 2 giây. Bộ dữ liệu kiểm thử rollback khi test kết thúc.
+
 ## Sao lưu và kiểm tra khôi phục PostgreSQL
 
 Chạy trong thư mục `backend` khi dịch vụ `postgres-db` đang hoạt động. Đổi giá trị `$dbUser` và `$dbName` cho khớp `.env`.
