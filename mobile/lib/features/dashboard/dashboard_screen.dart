@@ -123,6 +123,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final CategoryApi _categoryApi;
   late final BudgetApi _budgetApi;
   int tab = 0;
+  bool _isLoadingDashboard = false;
+  String? _dashboardError;
 
   @override
   void initState() {
@@ -156,6 +158,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadTransactions() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingDashboard = true;
+        _dashboardError = null;
+      });
+    }
     try {
       final windowStart = DateTime(month.year, month.month - 5, 1);
       final windowEnd = DateTime(month.year, month.month + 1, 0);
@@ -197,12 +205,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       if (!mounted) return;
       setState(() {
+        _isLoadingDashboard = false;
+        _dashboardError = null;
         entries
           ..clear()
           ..addAll(loaded);
       });
     } on TransactionApiException catch (error) {
-      if (mounted) _snack(error.message);
+      if (!mounted) return;
+      setState(() {
+        _isLoadingDashboard = false;
+        _dashboardError = error.message;
+      });
+      if (entries.isNotEmpty) {
+        _snack(error.message);
+      }
     }
   }
 
@@ -305,9 +322,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       .where((e) => e.type == FlowType.expense && e.category == c)
       .fold(0.0, (sum, e) => sum + e.amount);
   String money(double amount) => _session.formatMoney(amount);
-  String compact(double n) => n >= 1000000
-      ? '${(n / 1000000).toStringAsFixed(1)}tr'
-      : '${(n / 1000).round()}k';
+  String compact(double n) {
+    if (n == 0) return '0';
+    if (n >= 1000000000) return '${(n / 1000000000).toStringAsFixed(1)}tỷ';
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}tr';
+    if (n >= 1000) return '${(n / 1000).round()}k';
+    return n.round().toString();
+  }
   void _shiftMonth(int n) {
     setState(() => month = DateTime(month.year, month.month + n));
     if (_session.isAuthenticated) {
@@ -320,7 +341,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     data: pocketTheme(),
     child: LayoutBuilder(
       builder: (context, box) {
-        final desktop = box.maxWidth >= 1000;
+        final width = box.maxWidth;
+        final compact = width < 360;
+        final desktop = width >= 1024;
+        final horizontalPad = desktop
+            ? 28.0
+            : (width >= 600 ? 24.0 : (compact ? 12.0 : 16.0));
+        final verticalPad = desktop ? 28.0 : (compact ? 14.0 : 18.0);
         return Scaffold(
           body: Row(
             children: [
@@ -329,20 +356,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   width: 232,
                   child: SafeArea(
                     bottom: false,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        child: SizedBox(
-                          height: math.max(820.0, constraints.maxHeight),
-                          child: _sidebar(),
-                        ),
-                      ),
-                    ),
+                    child: _sidebar(),
                   ),
                 ),
               Expanded(
                 child: Column(
                   children: [
-                    _topBar(desktop),
+                    _topBar(desktop, width),
                     Expanded(
                       child: SafeArea(
                         top: false,
@@ -352,7 +372,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1460),
                               child: Padding(
-                                padding: EdgeInsets.all(desktop ? 32 : 20),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPad,
+                                  vertical: verticalPad,
+                                ),
                                 child: tab == 1
                                     ? TransactionsPage(
                                         embedded: true,
@@ -389,11 +412,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          _heading(desktop),
-                                          const SizedBox(height: 26),
-                                          _dashboard(),
+                                          _heading(desktop, compact),
+                                          SizedBox(height: compact ? 18 : 24),
+                                          _dashboard(compact),
                                           if (!_session.isAuthenticated) ...[
-                                            const SizedBox(height: 24),
+                                            const SizedBox(height: 22),
                                             const Row(
                                               children: [
                                                 Icon(
@@ -454,10 +477,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       color: Colors.white,
       border: Border(right: BorderSide(color: line)),
     ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 30),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    child: LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, constraints.maxHeight - 48),
+          ),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _brand(),
           const SizedBox(height: 44),
@@ -496,16 +525,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           color: i == tab ? forest : muted,
                         ),
                         const SizedBox(width: 13),
-                        Text(
-                          labels[i],
-                          style: TextStyle(
-                            color: i == tab ? forest : muted,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                        Expanded(
+                          child: Text(
+                            labels[i],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: i == tab ? forest : muted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        if (i == tab)
+                        if (i == tab) ...[
+                          const SizedBox(width: 6),
                           Container(
                             width: 5,
                             height: 5,
@@ -514,6 +547,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               shape: BoxShape.circle,
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ),
@@ -542,12 +576,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         color: muted,
                       ),
                       SizedBox(width: 13),
-                      Text(
-                        'Hồ sơ & Thiết lập',
-                        style: TextStyle(
-                          color: muted,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                      Expanded(
+                        child: Text(
+                          'Hồ sơ & Thiết lập',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: muted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
@@ -594,150 +632,211 @@ class _DashboardScreenState extends State<DashboardScreen> {
             'PocketBudget © 2026',
             style: TextStyle(fontSize: 11, color: muted),
           ),
-        ],
+              ],
+            ),
+          ),
+        ),
       ),
     ),
   );
 
-  Widget _brand() => Row(
+  Widget _brand({bool compact = false}) => Row(
+    mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 38,
-        height: 38,
+        width: compact ? 34 : 38,
+        height: compact ? 34 : 38,
         decoration: BoxDecoration(
           color: forest,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: const Icon(
+        child: Icon(
           Icons.account_balance_wallet_rounded,
           color: Colors.white,
-          size: 22,
+          size: compact ? 20 : 22,
         ),
       ),
       const SizedBox(width: 10),
-      const Text(
-        'PocketBudget',
-        style: TextStyle(
-          color: ink,
-          fontWeight: FontWeight.w800,
-          fontSize: 19,
-          letterSpacing: -.5,
+      Flexible(
+        child: Text(
+          'PocketBudget',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: ink,
+            fontWeight: FontWeight.w800,
+            fontSize: compact ? 17 : 19,
+            letterSpacing: -.5,
+          ),
         ),
       ),
     ],
   );
-  Widget _topBar(bool desktop) => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: line)),
-    ),
-    child: SafeArea(
-      bottom: false,
-      child: Container(
-        color: Colors.transparent,
-        height: 68,
-        padding: EdgeInsets.symmetric(horizontal: desktop ? 32 : 20),
-        child: Row(
-      children: [
-        if (desktop) ...[
-          const Text(
-            'Tài chính cá nhân',
-            style: TextStyle(color: muted, fontSize: 13),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Icon(Icons.chevron_right, color: muted, size: 16),
-          ),
-          Text(
-            labels[tab],
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-        ] else
-          _brand(),
-        const Spacer(),
-        if (desktop)
-          const Padding(
-            padding: EdgeInsets.only(right: 24),
-            child: Text(
-              'Theo dõi hôm nay. An tâm ngày mai.',
-              style: TextStyle(color: muted, fontSize: 12),
+  Widget _topBar(bool desktop, double width) {
+    final compact = width < 360;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: line)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: desktop ? 28 : (compact ? 12 : 16),
+              vertical: 10,
             ),
-          ),
-        Tooltip(
-          message: 'Hồ sơ & Thiết lập',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: _openProfileSettings,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: _session.currentAvatar.backgroundColor,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Center(
-                      child: _session.currentAvatar.icon != null
-                          ? Icon(
-                              _session.currentAvatar.icon,
-                              color: _session.currentAvatar.foregroundColor,
-                              size: 20,
-                            )
-                          : Text(
-                              _session.initials,
-                              style: TextStyle(
-                                color: _session.currentAvatar.foregroundColor,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                    ),
-                  ),
-                  if (desktop)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _displayName,
+            child: Row(
+              children: [
+                if (desktop) ...[
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Flexible(
+                          child: Text(
+                            'Tài chính cá nhân',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: muted, fontSize: 13),
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Icon(
+                            Icons.chevron_right,
+                            color: muted,
+                            size: 16,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            labels[tab],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),
                           ),
-                          Text(
-                            '${_session.currency} · ${_session.timezone}',
-                            style: const TextStyle(color: muted, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  Expanded(child: _brand(compact: compact)),
+                  const SizedBox(width: 8),
+                ],
+                if (desktop && width >= 1220 && textScale <= 1.2)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: const Padding(
+                      padding: EdgeInsets.only(left: 12, right: 20),
+                      child: Text(
+                        'Theo dõi hôm nay. An tâm ngày mai.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                Tooltip(
+                  message: 'Hồ sơ & Thiết lập',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _openProfileSettings,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: _session.currentAvatar.backgroundColor,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Center(
+                              child: _session.currentAvatar.icon != null
+                                  ? Icon(
+                                      _session.currentAvatar.icon,
+                                      color:
+                                          _session.currentAvatar.foregroundColor,
+                                      size: 20,
+                                    )
+                                  : Text(
+                                      _session.initials,
+                                      style: TextStyle(
+                                        color: _session
+                                            .currentAvatar.foregroundColor,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          if (desktop)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 10),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 168),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${_session.currency} · ${_session.timezone}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: muted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.settings_outlined,
+                            size: 18,
+                            color: muted,
                           ),
                         ],
                       ),
                     ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.settings_outlined,
-                    size: 18,
-                    color: muted,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
-      ],
-    ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _heading(bool desktop) => Column(
+  Widget _heading(bool desktop, bool compact) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -746,10 +845,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(
                   tab == 0 ? 'Chào $_shortName, một ngày tốt lành!' : labels[tab],
                   style: TextStyle(
-                    fontSize: desktop ? 28 : 24,
+                    fontSize: desktop ? 28 : (compact ? 21 : 24),
                     fontWeight: FontWeight.w800,
                     color: ink,
-                    letterSpacing: -.7,
+                    letterSpacing: -.6,
+                    height: 1.22,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -769,13 +869,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
-          if (desktop) _addButton(),
+          if (desktop) ...[
+            const SizedBox(width: 16),
+            _addButton(),
+          ],
         ],
       ),
-      const SizedBox(height: 20),
+      SizedBox(height: compact ? 14 : 18),
       Wrap(
-        spacing: 12,
-        runSpacing: 12,
+        spacing: 10,
+        runSpacing: 10,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Container(
@@ -789,6 +892,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 IconButton(
                   tooltip: 'Tháng trước',
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
                   onPressed: () => _shiftMonth(-1),
                   icon: const Icon(Icons.chevron_left, size: 19),
                 ),
@@ -797,23 +901,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   size: 15,
                   color: forest,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Tháng ${month.month}, ${month.year}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Tháng ${month.month}, ${month.year}',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Tháng sau',
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
                   onPressed: () => _shiftMonth(1),
                   icon: const Icon(Icons.chevron_right, size: 19),
                 ),
               ],
             ),
           ),
-
           if (!desktop) _addButton(compact: true),
         ],
       ),
@@ -826,9 +936,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
   Widget _panel(
     Widget child, {
-    EdgeInsets padding = const EdgeInsets.all(24),
+    EdgeInsets? padding,
+    bool compact = false,
   }) => Container(
-    padding: padding,
+    padding: padding ?? EdgeInsets.all(compact ? 16 : 22),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
@@ -836,84 +947,230 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ),
     child: child,
   );
-  Widget _section(String title, String subtitle, {Widget? trailing}) => Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: ink,
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(subtitle, style: const TextStyle(color: muted, fontSize: 12)),
-          ],
-        ),
-      ),
-      ?trailing,
-    ],
-  );
-
-  Widget _dashboard() => LayoutBuilder(
-    builder: (context, box) {
-      final wide = box.maxWidth >= 830;
-      final left = Column(
-        children: [
-          _cashCard(),
-          const SizedBox(height: 20),
-          _chart(),
-          const SizedBox(height: 20),
-          _panel(
-            Column(
-              children: [
-                _section(
-                  'Giao dịch gần đây',
-                  '${monthEntries.length} giao dịch trong tháng',
-                  trailing: TextButton(
-                    onPressed: () => setState(() => tab = 1),
-                    child: const Text('Xem tất cả  →'),
-                  ),
+  Widget _section(String title, String subtitle, {Widget? trailing}) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(1);
+          final stackTrailing =
+              trailing != null &&
+              (constraints.maxWidth < 240 ||
+                  (textScale >= 1.3 && constraints.maxWidth < 330));
+          final header = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
                 ),
-                const SizedBox(height: 16),
-                if (monthEntries.isEmpty)
-                  _empty()
-                else
-                  ...monthEntries.take(4).map(_entryTile),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: muted, fontSize: 12),
+              ),
+            ],
+          );
+          if (stackTrailing) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                const SizedBox(height: 6),
+                trailing,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: header),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ],
+          );
+        },
+      );
+
+  Widget _dashboard(bool compact) {
+    if (_isLoadingDashboard && entries.isEmpty) {
+      return _panel(
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(strokeWidth: 3),
+                SizedBox(height: 16),
+                Text(
+                  'Đang tải dữ liệu thống kê...',
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
               ],
             ),
           ),
-        ],
+        ),
+        compact: compact,
       );
-      final right = Column(
-        children: [
-          _budgetSummary(),
-          const SizedBox(height: 20),
-          _categoryBreakdown(),
-          const SizedBox(height: 20),
-          _insight(),
-        ],
+    }
+
+    if (_dashboardError != null && entries.isEmpty) {
+      return _panel(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 12),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEF2F2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.error_outline_rounded,
+                    color: Color(0xFFDC2626),
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Không thể tải dữ liệu Dashboard',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _dashboardError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: muted, fontSize: 13),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: _loadTransactions,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Thử lại'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        compact: compact,
       );
-      if (wide)
-      {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 760;
+        final gap = compact ? 14.0 : 20.0;
+        final left = Column(
           children: [
-            Expanded(flex: 7, child: left),
-            const SizedBox(width: 22),
-            Expanded(flex: 4, child: right),
+            _cashCard(compact),
+            SizedBox(height: gap),
+            _chart(compact),
+            SizedBox(height: gap),
+            _panel(
+              Column(
+                children: [
+                  _section(
+                    'Giao dịch gần đây',
+                    '${monthEntries.length} giao dịch trong tháng',
+                    trailing: TextButton(
+                      onPressed: () => setState(() => tab = 1),
+                      child: const Text('Xem tất cả  →'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (monthEntries.isEmpty)
+                    _empty()
+                  else
+                    ...monthEntries.take(4).map((e) => _entryTile(e, compact)),
+                ],
+              ),
+              compact: compact,
+            ),
           ],
         );
-      }
-      return Column(children: [left, const SizedBox(height: 20), right]);
-    },
-  );
+        final right = Column(
+          children: [
+            _budgetSummary(compact),
+            SizedBox(height: gap),
+            _categoryBreakdown(compact),
+            SizedBox(height: gap),
+            _insight(compact),
+          ],
+        );
+        final mainGrid = wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 7, child: left),
+                  const SizedBox(width: 22),
+                  Expanded(flex: 4, child: right),
+                ],
+              )
+            : Column(children: [left, SizedBox(height: gap), right]);
 
-  Widget _cashCard() => Container(
+        if (_dashboardError == null) return mainGrid;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              margin: EdgeInsets.only(bottom: gap),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: Color(0xFFDC2626),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _dashboardError!,
+                      style: const TextStyle(
+                        color: Color(0xFFDC2626),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _loadTransactions,
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              ),
+            ),
+            mainGrid,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cashCard(bool compact) => Container(
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(22),
@@ -956,7 +1213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(26),
+          padding: EdgeInsets.all(compact ? 18 : 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -968,11 +1225,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     size: 18,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Dòng tiền ròng',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  const Expanded(
+                    child: Text(
+                      'Dòng tiền ròng',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 9,
@@ -993,38 +1254,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 13),
+              const SizedBox(height: 12),
               FittedBox(
                 fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
                 child: Text(
                   money(earned - spent),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 38,
+                    fontSize: compact ? 30 : 36,
                     letterSpacing: -1,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 6),
               const Text(
                 'Thu nhập − chi tiêu trong tháng đã chọn',
                 style: TextStyle(color: Colors.white60, fontSize: 11),
               ),
-              const SizedBox(height: 26),
+              SizedBox(height: compact ? 18 : 24),
               Container(height: 1, color: Colors.white.withValues(alpha: .15)),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(child: _flowStat('Thu nhập', earned, true)),
-                  Container(
-                    width: 1,
-                    height: 35,
-                    color: Colors.white.withValues(alpha: .15),
-                  ),
-                  const SizedBox(width: 22),
-                  Expanded(child: _flowStat('Chi tiêu', spent, false)),
-                ],
+              SizedBox(height: compact ? 14 : 18),
+              LayoutBuilder(
+                builder: (context, cardConstraints) {
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+                  final stackVertical =
+                      cardConstraints.maxWidth < 300 || textScale >= 1.3;
+                  if (stackVertical) {
+                    return Column(
+                      children: [
+                        _flowStat('Thu nhập', earned, true),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Container(
+                            height: 1,
+                            color: Colors.white.withValues(alpha: .12),
+                          ),
+                        ),
+                        _flowStat('Chi tiêu', spent, false),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: _flowStat('Thu nhập', earned, true)),
+                      const SizedBox(width: 14),
+                      Container(
+                        width: 1,
+                        height: 35,
+                        color: Colors.white.withValues(alpha: .15),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(child: _flowStat('Chi tiêu', spent, false)),
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -1053,17 +1340,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white60, fontSize: 11),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
                 money(value),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -1073,122 +1364,190 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ],
   );
 
-  Widget _chart() {
+  Widget _chart(bool compact) {
     final months = List.generate(
       6,
       (i) => DateTime(month.year, month.month - 5 + i),
     );
     final incomes = months.map((m) => _total(FlowType.income, m)).toList();
     final expenses = months.map((m) => _total(FlowType.expense, m)).toList();
-    final maxValue = math.max(1.0, [...incomes, ...expenses].reduce(math.max));
+    final rawMax = [...incomes, ...expenses].reduce(math.max);
+    final maxValue = rawMax <= 0 ? 1000000.0 : rawMax;
+    final yAxisWidth = compact ? 40.0 : 48.0;
+    final yAxisGap = compact ? 8.0 : 12.0;
+
     return _panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _section('Nhịp tài chính', 'Thu nhập & chi tiêu trong 6 tháng'),
-          const SizedBox(height: 20),
-          Row(
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
             children: [
               _legend('Thu nhập', forest),
-              const SizedBox(width: 18),
               _legend('Chi tiêu', const Color(0xFF82D4C4)),
             ],
           ),
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 164,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      compact(maxValue),
-                      style: const TextStyle(color: muted, fontSize: 10),
-                    ),
-                    Text(
-                      compact(maxValue / 2),
-                      style: const TextStyle(color: muted, fontSize: 10),
-                    ),
-                    const Text(
-                      '0',
-                      style: TextStyle(color: muted, fontSize: 10),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(
-                          3,
-                          (_) => Container(height: 1, color: line),
-                        ),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: List.generate(
-                          6,
-                          (i) => Expanded(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                _bar(incomes[i], maxValue, forest),
-                                const SizedBox(width: 4),
-                                _bar(
-                                  expenses[i],
-                                  maxValue,
-                                  const Color(0xFF82D4C4),
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final plotWidth = math.max(
+                120.0,
+                constraints.maxWidth - yAxisWidth - yAxisGap,
+              );
+              final slotWidth = plotWidth / 6;
+              final barGap = slotWidth < 36 ? 2.0 : 4.0;
+              final barWidth = ((slotWidth - barGap - 6) / 2).clamp(6.0, 18.0);
+
+              return Column(
+                children: [
+                  SizedBox(
+                    height: 164,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: yAxisWidth,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  compactNum(maxValue),
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 10,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  compactNum(maxValue / 2),
+                                  style: const TextStyle(
+                                    color: muted,
+                                    fontSize: 10,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const Text(
+                                '0',
+                                style: TextStyle(color: muted, fontSize: 10),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.only(left: 42),
-            child: Row(
-              children: months
-                  .map(
-                    (m) => Expanded(
-                      child: Center(
-                        child: Text(
-                          'T${m.month}',
-                          style: const TextStyle(color: muted, fontSize: 11),
+                        SizedBox(width: yAxisGap),
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: List.generate(
+                                  3,
+                                  (_) => Container(height: 1, color: line),
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: List.generate(
+                                    6,
+                                    (i) => Expanded(
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          _bar(
+                                            incomes[i],
+                                            maxValue,
+                                            forest,
+                                            barWidth,
+                                          ),
+                                          SizedBox(width: barGap),
+                                          _bar(
+                                            expenses[i],
+                                            maxValue,
+                                            const Color(0xFF82D4C4),
+                                            barWidth,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  )
-                  .toList(),
-            ),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: EdgeInsets.only(left: yAxisWidth + yAxisGap),
+                    child: Row(
+                      children: months.map((m) {
+                        final isSelected =
+                            m.year == month.year && m.month == month.month;
+                        return Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'T${m.month}',
+                                style: TextStyle(
+                                  color: isSelected ? forest : muted,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  fontSize: 11,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
+      compact: compact,
     );
   }
 
-  Widget _bar(double value, double max, Color color) => Flexible(
-    child: Tooltip(
-      message: money(value),
-      child: Container(
-        width: 18,
-        height: value == 0 ? 3 : 150 * value / max + 3,
-        decoration: BoxDecoration(
-          color: value == 0 ? line : color,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
-        ),
+  String compactNum(double n) => compact(n);
+
+  Widget _bar(double value, double max, Color color, double width) => Tooltip(
+    message: money(value),
+    child: Container(
+      width: width,
+      height: value == 0 ? 4 : (148 * value / max).clamp(4.0, 148.0),
+      decoration: BoxDecoration(
+        color: value == 0 ? line : color,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
       ),
     ),
   );
@@ -1208,9 +1567,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ],
   );
 
-  Widget _budgetSummary() {
-    final ratio = spent / monthlyBudget;
+  Widget _budgetSummary(bool compact) {
+    final ratio = monthlyBudget > 0 ? spent / monthlyBudget : 0.0;
     final warning = ratio >= .8;
+    final ringSize = compact ? 144.0 : 162.0;
     return _panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,42 +1584,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.tune_rounded, size: 18, color: muted),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Center(
             child: SizedBox(
-              width: 162,
-              height: 162,
+              width: ringSize,
+              height: ringSize,
               child: CustomPaint(
                 painter: BudgetRing(
                   ratio.clamp(0.0, 1.0),
                   warning ? const Color(0xFFEF9B43) : forest,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${(ratio * 100).round()}%',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1,
-                      ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${(ratio * 100).round()}%',
+                          style: const TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'đã sử dụng',
+                          style: TextStyle(color: muted, fontSize: 12),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 5),
-                    const Text(
-                      'đã sử dụng',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           _amountRow('Đã chi tiêu', money(spent), forest),
           const SizedBox(height: 12),
           _amountRow('Hạn mức tháng', money(monthlyBudget), muted),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -1294,6 +1661,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
+      compact: compact,
     );
   }
 
@@ -1304,73 +1672,115 @@ class _DashboardScreenState extends State<DashboardScreen> {
         height: 7,
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
-      const SizedBox(width: 7),
-      Text(label, style: const TextStyle(color: muted, fontSize: 12)),
-      const Spacer(),
-      Text(
-        value,
-        style: const TextStyle(
-          color: ink,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: muted, fontSize: 12),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Flexible(
+        flex: 0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 160),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         ),
       ),
     ],
   );
-  Widget _categoryBreakdown() => _panel(
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _section('Tiền đã đi đâu?', 'Chi tiêu theo danh mục'),
-        const SizedBox(height: 20),
-        if (spent == 0)
-          const Text(
-            'Chưa có chi tiêu trong tháng này.',
-            style: TextStyle(color: muted, fontSize: 12),
-          )
-        else
-          ...monthEntries
-              .where((e) => e.type == FlowType.expense)
-              .map((e) => e.category)
-              .toSet()
-              .where((c) => _categoryTotal(c) > 0)
-              .map(
-                (c) => Padding(
-                  padding: const EdgeInsets.only(bottom: 17),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(_icon(c), size: 16, color: _color(c)),
-                          const SizedBox(width: 8),
-                          Text(c, style: const TextStyle(fontSize: 12)),
-                          const Spacer(),
-                          Text(
-                            money(_categoryTotal(c)),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+  Widget _categoryBreakdown(bool compact) {
+    final sortedCategories =
+        monthEntries
+            .where((e) => e.type == FlowType.expense)
+            .map((e) => e.category)
+            .toSet()
+            .where((c) => _categoryTotal(c) > 0)
+            .toList()
+          ..sort((a, b) => _categoryTotal(b).compareTo(_categoryTotal(a)));
+
+    return _panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _section('Tiền đã đi đâu?', 'Chi tiêu theo danh mục'),
+          const SizedBox(height: 18),
+          if (spent == 0)
+            const Text(
+              'Chưa có chi tiêu trong tháng này.',
+              style: TextStyle(color: muted, fontSize: 12),
+            )
+          else
+            ...sortedCategories.map((c) {
+              final total = _categoryTotal(c);
+              final pct = ((total / spent) * 100).round();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(_icon(c), size: 16, color: _color(c)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            c,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${money(total)} · $pct%',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      LinearProgressIndicator(
-                        value: _categoryTotal(c) / spent,
-                        backgroundColor: canvas,
-                        color: _color(c),
-                        minHeight: 5,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: total / spent,
+                      backgroundColor: canvas,
+                      color: _color(c),
+                      minHeight: 5,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ],
                 ),
-              ),
-      ],
-    ),
-  );
-  Widget _insight() => Container(
-    padding: const EdgeInsets.all(22),
+              );
+            }),
+        ],
+      ),
+      compact: compact,
+    );
+  }
+  Widget _insight(bool compact) => Container(
+    padding: EdgeInsets.all(compact ? 16 : 22),
     decoration: BoxDecoration(
       color: const Color(0xFFFFF5E5),
       borderRadius: BorderRadius.circular(20),
@@ -1394,7 +1804,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ),
   );
 
-  Widget _entryTile(MoneyEntry e) => Material(
+  Widget _entryTile(MoneyEntry e, bool compact) => Material(
     color: Colors.transparent,
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -1423,31 +1833,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Text(
                     e.title,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Text(
                     '${e.category} · ${e.date.day.toString().padLeft(2, '0')}/${e.date.month.toString().padLeft(2, '0')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11, color: muted),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '${e.type == FlowType.income ? '+' : '−'}${money(e.amount)}',
-              style: TextStyle(
-                color: e.type == FlowType.income ? green : ink,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: compact ? 104 : 140),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${e.type == FlowType.income ? '+' : '−'}${money(e.amount)}',
+                  style: TextStyle(
+                    color: e.type == FlowType.income ? green : ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
             ),
-            SizedBox(
-              width: 30,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
               child: PopupMenuButton<String>(
                 tooltip: 'Tùy chọn',
                 padding: EdgeInsets.zero,
