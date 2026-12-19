@@ -91,34 +91,35 @@ void main() {
             ]),
           );
 
-          // Open Currency Bottom Sheet and select USD
+          // MVP keeps VND / Asia/Saigon read-only (no multi-currency/timezone pickers)
           final currencyRow = find.byKey(const Key('currency_setting_row'));
           await tester.ensureVisible(currencyRow);
           await tester.tap(currencyRow);
           await tester.pumpAndSettle();
-          expect(find.text('Chọn đơn vị tiền tệ'), findsOneWidget);
-          await tester.tap(find.text('Đô la Mỹ').last);
-          await tester.pumpAndSettle();
+          expect(find.text('Chọn đơn vị tiền tệ'), findsNothing);
+          expect(find.text('VND'), findsAtLeastNWidgets(1));
 
-          // Open Timezone Bottom Sheet, search Tokyo, and select Asia/Tokyo
           final timezoneRow = find.byKey(const Key('timezone_setting_row'));
           await tester.ensureVisible(timezoneRow);
           await tester.tap(timezoneRow);
           await tester.pumpAndSettle();
-          expect(find.text('Chọn múi giờ hiển thị'), findsOneWidget);
-          await tester.enterText(find.byType(TextField).last, 'Tokyo');
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Asia/Tokyo').last);
-          await tester.pumpAndSettle();
+          expect(find.text('Chọn múi giờ hiển thị'), findsNothing);
+          expect(find.text('Asia/Saigon'), findsOneWidget);
+          expect(find.textContaining('Mặc định MVP'), findsNothing);
 
-          expect(find.text('Lưu thiết lập'), findsOneWidget);
+          expect(find.text('Xem trước'), findsOneWidget);
+          expect(find.text('Xem trước trên PocketBudget'), findsNothing);
+          expect(find.text('1,250,000 đ'), findsNothing);
+          expect(find.text('+5,000,000 đ'), findsNothing);
+          expect(find.text('-150,000 đ'), findsNothing);
 
           final openingBalanceField =
               find.byKey(const ValueKey('openingBalanceField'));
           await tester.ensureVisible(openingBalanceField);
           await tester.enterText(openingBalanceField, '1250.50');
           await tester.pump();
-          expect(find.text('Hiển thị: \$1,250.50'), findsOneWidget);
+          expect(find.text('1,251 đ'), findsOneWidget);
+          expect(find.textContaining('Hiển thị:'), findsNothing);
 
           final saveSettingsBtn = find.text('Lưu thiết lập');
           await tester.ensureVisible(saveSettingsBtn);
@@ -140,12 +141,12 @@ void main() {
             ]),
           );
           expect(patchedBody, {
-            'currency': 'USD',
-            'timezone': 'Asia/Tokyo',
+            'currency': 'VND',
+            'timezone': 'Asia/Saigon',
             'openingBalance': 1250.5,
           });
-          expect(SessionManager.instance.currency, 'USD');
-          expect(SessionManager.instance.timezone, 'Asia/Tokyo');
+          expect(SessionManager.instance.currency, 'VND');
+          expect(SessionManager.instance.timezone, 'Asia/Saigon');
           expect(SessionManager.instance.openingBalance, 1250.5);
           expect(
             tester.widget<TextFormField>(openingBalanceField).controller!.text,
@@ -154,7 +155,7 @@ void main() {
 
           await tester.pageBack();
           await tester.pumpAndSettle();
-          expect(find.text('USD'), findsOneWidget);
+          expect(find.text('VND'), findsOneWidget);
         },
         () => MockClient((request) async {
           requests.add('${request.method} ${request.url.path}');
@@ -230,16 +231,9 @@ void main() {
     expect(openingBalanceInputDecorator.decoration.hintText, isNull);
     expect(openingBalanceInputDecorator.decoration.suffixText, 'VND');
 
-    final currencyRow = find.byKey(const Key('currency_setting_row'));
-    await tester.ensureVisible(currencyRow);
-    await tester.tap(currencyRow);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Đô la Mỹ').last);
-    await tester.pumpAndSettle();
-
     await tester.enterText(openingBalanceField, '1234.50');
     await tester.pump();
-    expect(find.text('Hiển thị: \$1,234.50'), findsOneWidget);
+    expect(find.text('1,235 đ'), findsOneWidget);
 
     final saveSettingsBtn =
         find.widgetWithText(ElevatedButton, 'Lưu thiết lập');
