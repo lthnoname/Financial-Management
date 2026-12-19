@@ -66,7 +66,7 @@ class SessionManager extends ChangeNotifier {
   static final SessionManager instance = SessionManager._();
 
   static const String defaultCurrency = 'VND';
-  static const String defaultTimezone = 'Asia/Ho_Chi_Minh';
+  static const String defaultTimezone = 'Asia/Saigon';
 
   static const List<CurrencyOption> supportedCurrencies = [
     CurrencyOption(
@@ -75,51 +75,6 @@ class SessionManager extends ChangeNotifier {
       symbol: 'đ',
       decimals: 0,
       symbolOnRight: true,
-      thousandsSeparator: '.',
-      decimalSeparator: ',',
-    ),
-    CurrencyOption(
-      code: 'USD',
-      name: 'Đô la Mỹ',
-      symbol: '\$',
-      decimals: 2,
-      symbolOnRight: false,
-      thousandsSeparator: ',',
-      decimalSeparator: '.',
-    ),
-    CurrencyOption(
-      code: 'EUR',
-      name: 'Euro',
-      symbol: '€',
-      decimals: 2,
-      symbolOnRight: false,
-      thousandsSeparator: '.',
-      decimalSeparator: ',',
-    ),
-    CurrencyOption(
-      code: 'JPY',
-      name: 'Yên Nhật',
-      symbol: '¥',
-      decimals: 0,
-      symbolOnRight: false,
-      thousandsSeparator: ',',
-      decimalSeparator: '.',
-    ),
-    CurrencyOption(
-      code: 'GBP',
-      name: 'Bảng Anh',
-      symbol: '£',
-      decimals: 2,
-      symbolOnRight: false,
-      thousandsSeparator: ',',
-      decimalSeparator: '.',
-    ),
-    CurrencyOption(
-      code: 'SGD',
-      name: 'Đô la Singapore',
-      symbol: 'S\$',
-      decimals: 2,
-      symbolOnRight: false,
       thousandsSeparator: ',',
       decimalSeparator: '.',
     ),
@@ -127,39 +82,11 @@ class SessionManager extends ChangeNotifier {
 
   static const List<TimezoneOption> supportedTimezones = [
     TimezoneOption(
-      id: 'Asia/Ho_Chi_Minh',
-      label: 'Asia/Ho_Chi_Minh (Việt Nam, UTC+7)',
+      id: 'Asia/Saigon',
+      label: 'Asia/Saigon (Việt Nam, UTC+7)',
       region: 'Việt Nam (TP.HCM)',
       utcOffset: 'UTC+7',
       offsetMinutes: 420,
-    ),
-    TimezoneOption(
-      id: 'Asia/Bangkok',
-      label: 'Asia/Bangkok (Thái Lan, UTC+7)',
-      region: 'Thái Lan (Bangkok)',
-      utcOffset: 'UTC+7',
-      offsetMinutes: 420,
-    ),
-    TimezoneOption(
-      id: 'Asia/Singapore',
-      label: 'Asia/Singapore (Singapore, UTC+8)',
-      region: 'Singapore',
-      utcOffset: 'UTC+8',
-      offsetMinutes: 480,
-    ),
-    TimezoneOption(
-      id: 'Asia/Tokyo',
-      label: 'Asia/Tokyo (Nhật Bản, UTC+9)',
-      region: 'Nhật Bản (Tokyo)',
-      utcOffset: 'UTC+9',
-      offsetMinutes: 540,
-    ),
-    TimezoneOption(
-      id: 'UTC',
-      label: 'UTC (Giờ phối hợp quốc tế, UTC+0)',
-      region: 'Giờ phối hợp quốc tế',
-      utcOffset: 'UTC+0',
-      offsetMinutes: 0,
     ),
   ];
 
@@ -255,12 +182,14 @@ class SessionManager extends ChangeNotifier {
 
   static TimezoneOption timezoneOptionFor(String id) {
     final trimmed = id.trim();
+    final normalized =
+        trimmed == 'Asia/Ho_Chi_Minh' ? defaultTimezone : trimmed;
     return supportedTimezones.firstWhere(
-      (tz) => tz.id == trimmed,
+      (tz) => tz.id == normalized,
       orElse: () => TimezoneOption(
-        id: trimmed.isEmpty ? defaultTimezone : trimmed,
-        label: trimmed.isEmpty ? defaultTimezone : trimmed,
-        region: trimmed.isEmpty ? defaultTimezone : trimmed,
+        id: normalized.isEmpty ? defaultTimezone : normalized,
+        label: normalized.isEmpty ? defaultTimezone : normalized,
+        region: normalized.isEmpty ? defaultTimezone : normalized,
         utcOffset: 'UTC',
         offsetMinutes: 0,
       ),
