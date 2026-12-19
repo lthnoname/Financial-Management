@@ -730,8 +730,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 8),
                 ],
                 if (desktop && width >= 1220 && textScale <= 1.2)
-                  const Flexible(
-                    child: Padding(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: const Padding(
                       padding: EdgeInsets.only(left: 12, right: 20),
                       child: Text(
                         'Theo dõi hôm nay. An tâm ngày mai.',
