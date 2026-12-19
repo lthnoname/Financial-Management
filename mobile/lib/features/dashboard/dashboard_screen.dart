@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/budget_api.dart';
 import '../../core/network/category_api.dart';
+import '../../core/network/report_api.dart';
 import '../../core/network/session_manager.dart';
 import '../../core/network/transaction_api.dart';
 import '../../core/routing/app_routes.dart';
@@ -122,8 +124,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final TransactionApi _transactionApi;
   late final CategoryApi _categoryApi;
   late final BudgetApi _budgetApi;
+  late final ReportApi _reportApi;
   int tab = 0;
   bool _isLoadingDashboard = false;
+  bool _isExportingCsv = false;
   String? _dashboardError;
 
   @override
@@ -133,6 +137,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _transactionApi = TransactionApi(_httpClient);
     _categoryApi = CategoryApi(_httpClient);
     _budgetApi = BudgetApi(_httpClient);
+    _reportApi = ReportApi(_httpClient);
     final passedName = widget.fullName?.trim();
     if (passedName != null && passedName.isNotEmpty) {
       _session.updateLocalProfile(fullName: passedName, notify: false);
@@ -925,10 +930,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           if (!desktop) _addButton(compact: true),
+          if (tab == 0 && _session.isAuthenticated)
+            _exportCsvButton(compact: compact),
         ],
       ),
     ],
   );
+
+  Widget _exportCsvButton({bool compact = false}) => OutlinedButton.icon(
+    onPressed: _isExportingCsv ? null : _exportCsv,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: forest,
+      backgroundColor: Colors.white,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 12 : 16,
+        vertical: compact ? 13 : 16,
+      ),
+      side: const BorderSide(color: line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+    ),
+    icon: _isExportingCsv
+        ? const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.file_download_outlined, size: 18),
+    label: Text(_isExportingCsv ? 'Đang xuất...' : 'Xuất CSV'),
+  );
+
+  Future<void> _exportCsv() async {
+    if (!_session.isAuthenticated || _isExportingCsv) return;
+
+    setState(() => _isExportingCsv = true);
+    final from = DateTime(month.year, month.month, 1);
+    final to = DateTime(month.year, month.month + 1, 0);
+    final monthLabel = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+
+    try {
+      final bytes = await _reportApi.exportCsv(from: from, to: to);
+      await FileSaver.instance.saveFile(
+        name: 'bao-cao-$monthLabel',
+        bytes: bytes,
+        fileExtension: 'csv',
+        mimeType: MimeType.csv,
+      );
+      if (mounted) _snack('Đã tải báo cáo CSV tháng $monthLabel.');
+    } on ReportApiException catch (error) {
+      if (mounted) _snack(error.message);
+    } catch (_) {
+      if (mounted) _snack('Không thể lưu file CSV. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _isExportingCsv = false);
+    }
+  }
+
   Widget _addButton({bool compact = false}) => FilledButton.icon(
     onPressed: () => _showEntryForm(),
     icon: const Icon(Icons.add, size: 18),
